@@ -2,7 +2,7 @@
         Title="Smart Clipboard" Width="1040" Height="660" MinWidth="820" MinHeight="440" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource Ui}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="46*" MinWidth="400"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="48*" MinWidth="412"/><ColumnDefinition Width="52*"/></Grid.ColumnDefinitions>
     <DockPanel Margin="16,14,8,12">
       <Grid DockPanel.Dock="Top">
         <TextBox x:Name="Query" Padding="35,9,8,9" AutomationProperties.Name="Søg i historikken"/>
@@ -10,12 +10,12 @@
         <Path Data="M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.5,15.5 L20,20" Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Margin="8,0,0,0"/>
       </Grid>
       <WrapPanel DockPanel.Dock="Top" Margin="0,12,0,10">
-        <RadioButton x:Name="TabAll" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Historik" IsChecked="True"/>
-        <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Favoritter"/>
-        <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Kommandoer"/>
-        <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Fælles"/>
-        <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Kunder"/>
-        <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Noter"/>
+        <RadioButton x:Name="TabAll" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Historik" IsChecked="True"/>
+        <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Favoritter"/>
+        <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Kommandoer"/>
+        <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Fælles"/>
+        <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Kundenoter"/>
+        <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Padding="7,5" Margin="0" Content="Noter"/>
       </WrapPanel>
       <WrapPanel x:Name="NoteButtons" DockPanel.Dock="Bottom" Margin="0,10,0,-6" Visibility="Collapsed">
         <Button x:Name="NoteNew" Content="Ny note"/>
@@ -92,11 +92,16 @@
       <Grid x:Name="NoteDetailBox" Visibility="Collapsed">
       <DockPanel x:Name="NoteDetail" Margin="24,20,24,0">
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-          <Button x:Name="NoteCopy" Style="{StaticResource Primary}" Content="Kopiér"/>
+          <Button x:Name="NoteSave" Style="{StaticResource Primary}" Content="Gem"/>
+          <Button x:Name="NoteCopy" Content="Kopiér"/>
           <Button x:Name="NotePhone" Content="Vis på mobil"/>
           <Button x:Name="NoteDelete" Style="{StaticResource Quiet}" Content="Slet"/>
         </WrapPanel>
         <TextBlock x:Name="NoteMeta" DockPanel.Dock="Bottom" FontSize="12" Foreground="{StaticResource Muted}" Margin="2,9,0,0"/>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+          <TextBox x:Name="NoteHead" FontSize="18" FontWeight="SemiBold" Background="{StaticResource Bg}" Padding="13,9" AutomationProperties.Name="Overskrift"/>
+          <TextBlock x:Name="NoteHeadHint" Text="Overskrift" FontSize="18" Foreground="{StaticResource Muted}" Margin="16,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        </Grid>
         <TextBox x:Name="NoteText" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" Background="{StaticResource Bg}" Padding="14,12" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Note"/>
       </DockPanel>
       </Grid>

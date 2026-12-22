@@ -289,6 +289,8 @@ namespace SmartClipboard
             ok &= TrySave("Noterne", Notes.Flush);
             if (ok) saveWarned = false;
         }
+        public bool SaveCustomers() { return TrySave("Kundenoten", Customers.Flush); }
+        public bool SaveNotes() { return TrySave("Noterne", Notes.Flush); }
         bool TrySave(string what, Action save)
         {
             try { save(); return true; }

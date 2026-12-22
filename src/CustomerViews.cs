@@ -179,7 +179,7 @@ namespace SmartClipboard
         }
     }
 
-    /// <summary>Fanen Kunder i hovedvinduet.</summary>
+    /// <summary>Fanen Kundenoter i hovedvinduet.</summary>
     public sealed class CustomerPanel
     {
         readonly App app;
@@ -301,7 +301,7 @@ namespace SmartClipboard
 
         // ---------- Billeder ----------
 
-        /// <summary>Ctrl + V på fanen Kunder.</summary>
+        /// <summary>Ctrl + V på fanen Kundenoter.</summary>
         public void Paste()
         {
             if (Current == null) { flash("Vælg eller opret en kunde først"); return; }

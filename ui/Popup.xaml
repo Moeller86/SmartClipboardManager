@@ -13,7 +13,7 @@
           <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Content="Favoritter" Focusable="False"/>
           <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Content="Kommandoer" Focusable="False"/>
           <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Content="Fælles" Focusable="False"/>
-          <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Content="Kunder" Focusable="False"/>
+          <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Content="Kundenoter" Focusable="False"/>
           <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Content="Noter" Margin="0" Focusable="False"/>
         </StackPanel>
       </Grid></Border>
@@ -47,7 +47,7 @@
             <ListBox x:Name="NoteList" Margin="10,10,6,4" Focusable="False" Visibility="Collapsed"/>
             <DockPanel x:Name="CustArea" Visibility="Collapsed">
               <DockPanel x:Name="CustCrumb" DockPanel.Dock="Top" Margin="12,8,16,0">
-                <Button x:Name="CustBack" Style="{StaticResource Quiet}" Focusable="False" Content="‹ Kunder" Padding="8,4" Margin="0"/>
+                <Button x:Name="CustBack" Style="{StaticResource Quiet}" Focusable="False" Content="‹ Kundenoter" Padding="8,4" Margin="0"/>
                 <TextBlock x:Name="CustTitle" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
               </DockPanel>
               <ListBox x:Name="CustList" Margin="10,8,6,4" Focusable="False"/>
@@ -94,6 +94,10 @@
               <TextBlock x:Name="CustName" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="CustMeta" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
             </StackPanel>
+            <Grid x:Name="NoteHeadBox" Margin="0,0,0,10">
+              <TextBox x:Name="NoteHead" FontSize="18" FontWeight="SemiBold" Background="{StaticResource Bg}" Padding="13,9" AutomationProperties.Name="Overskrift"/>
+              <TextBlock x:Name="NoteHeadHint" Text="Overskrift" FontSize="18" Foreground="{StaticResource Muted}" Margin="16,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
             <TextBox x:Name="NoteEdit" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" Background="{StaticResource Bg}" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Note"/>
             <TextBlock x:Name="CustNoteHint" Grid.Row="1" Text="Skriv en note om kunden til dig selv" FontSize="14" Foreground="{StaticResource Muted}" Margin="14,10,0,0" VerticalAlignment="Top" IsHitTestVisible="False"/>
             <CheckBox x:Name="CustNoteWord" Grid.Row="2" Content="Tag noten med til Word" Focusable="False" Margin="2,9,0,0"/>
@@ -105,6 +109,7 @@
               <Button x:Name="CustDone" Style="{StaticResource Quiet}" Focusable="False"/>
             </WrapPanel>
             <WrapPanel x:Name="NoteButtons" Grid.Row="4" Margin="0,12,0,0">
+              <Button x:Name="NoteSave" Content="Gem" Focusable="False" Style="{StaticResource Primary}" Visibility="Collapsed"/>
               <Button x:Name="NoteInsert" Style="{StaticResource Primary}" Content="Indsæt" Focusable="False"/>
               <Button x:Name="NoteCopy" Content="Kopiér" Focusable="False"/>
               <Button x:Name="NotePhone" Content="Vis på mobil" Focusable="False"/>

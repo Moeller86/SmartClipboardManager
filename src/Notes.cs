@@ -16,13 +16,17 @@ namespace SmartClipboard
     {
         [DataMember] public string Id = Guid.NewGuid().ToString("N");
         [DataMember] public string Text = "";
+        [DataMember] public string Heading = "";  // null i noter fra før 0.24
         [DataMember] public DateTime Created = DateTime.UtcNow;
         [DataMember] public DateTime Changed = DateTime.UtcNow;
 
-        public bool Empty { get { return string.IsNullOrWhiteSpace(Text); } }
-        /// <summary>Første linje er overskriften, og den næste vises under den i listen.</summary>
-        public string Title { get { return Line(0) ?? "Ny note"; } }
-        public string Second { get { return Line(1); } }
+        public bool Named { get { return !string.IsNullOrWhiteSpace(Heading); } }
+        public bool Empty { get { return string.IsNullOrWhiteSpace(Text) && !Named; } }
+        /// <summary>Overskriften. Er der ingen, bruges første linje, og den næste vises under den i listen.</summary>
+        public string Title { get { return Named ? Heading.Trim() : Line(0) ?? "Ny note"; } }
+        public string Second { get { return Line(Named ? 0 : 1); } }
+        /// <summary>Det, der kopieres og indsættes: teksten uden overskriften.</summary>
+        public string Body { get { return string.IsNullOrWhiteSpace(Text) ? Title : Text; } }
         string Line(int n)
         {
             string s = Text.Split('\n').Select(x => x.Trim()).Where(x => x != "").Skip(n).FirstOrDefault();
@@ -47,7 +51,7 @@ namespace SmartClipboard
         {
             file = Path.Combine(folder, "noter.dat");
             if (!File.Exists(file)) return;
-            try { all.AddRange(Store.Decrypt<List<Note>>(File.ReadAllBytes(file)).Where(n => n != null && n.Text != null)); Loaded = true; }
+            try { all.AddRange(Store.Decrypt<List<Note>>(File.ReadAllBytes(file)).Where(n => n != null && n.Text != null)); foreach (var n in all) n.Heading = n.Heading ?? ""; Loaded = true; }
             catch (Exception)
             {
                 string bad = Path.Combine(folder, "noter-ulaeselig-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".dat");
@@ -60,10 +64,11 @@ namespace SmartClipboard
         public List<Note> Search(string q)
         {
             var words = (q ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            return all.Where(n => words.All(w => n.Text.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0)).OrderByDescending(n => n.Changed).ToList();
+            return all.Where(n => words.All(w => n.Text.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0 || n.Heading.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0)).OrderByDescending(n => n.Changed).ToList();
         }
         public Note Add(string text) { var n = new Note { Text = text }; all.Add(n); Touch(); return n; }
-        public void Set(Note n, string text) { if (n.Text == text) return; if (!all.Contains(n)) all.Add(n); n.Text = text; n.Changed = DateTime.UtcNow; Touch(); }
+        public void Set(Note n, string text) { Set(n, n.Heading, text); }
+        public void Set(Note n, string heading, string text) { if (n.Text == text && n.Heading == heading) return; if (!all.Contains(n)) all.Add(n); n.Text = text; n.Heading = heading; n.Changed = DateTime.UtcNow; Touch(); }
         public void Remove(Note n) { if (all.Remove(n)) Touch(); }
         public void DropEmpty(Note except) { if (all.RemoveAll(n => n != except && n.Empty) > 0) Touch(); }
 
@@ -76,7 +81,7 @@ namespace SmartClipboard
             {
                 var o = all.FirstOrDefault(x => x.Id == n.Id);
                 if (o == null) return n;
-                o.Text = n.Text; o.Created = n.Created; o.Changed = n.Changed;
+                o.Text = n.Text; o.Heading = n.Heading ?? ""; o.Created = n.Created; o.Changed = n.Changed;
                 return o;
             }).ToList();
             next.AddRange(all.Where(n => n.Empty && !next.Contains(n)));
@@ -123,7 +128,7 @@ namespace SmartClipboard
         readonly App app;
         readonly Window win;
         readonly ListBox list;
-        readonly TextBox query, text;
+        readonly TextBox query, text, head;
         readonly TextBlock meta, empty;
         readonly FrameworkElement detail, emptyBox;
         readonly DispatcherTimer relist = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -133,29 +138,35 @@ namespace SmartClipboard
         public NotePanel(App app, Window win, Action<string> flash)
         {
             this.app = app; this.win = win;
-            list = win.Get<ListBox>("NoteList"); query = win.Get<TextBox>("Query"); text = win.Get<TextBox>("NoteText");
+            list = win.Get<ListBox>("NoteList"); query = win.Get<TextBox>("Query"); text = win.Get<TextBox>("NoteText"); head = win.Get<TextBox>("NoteHead");
             meta = win.Get<TextBlock>("NoteMeta"); empty = win.Get<TextBlock>("NoteEmpty"); detail = win.Get<FrameworkElement>("NoteDetail"); emptyBox = win.Get<FrameworkElement>("NoteEmptyBox");
             list.SelectionChanged += delegate { if (!loading && list.SelectedItem != null) Load(((NoteRow)list.SelectedItem).Item); };
             query.TextChanged += delegate { if (Active) Refresh(null); };
-            text.TextChanged += delegate
+            TextChangedEventHandler typed = delegate
             {
+                win.Get<TextBlock>("NoteHeadHint").Show(head.Text == "");
                 if (loading || open == null) return;
-                app.Notes.Set(open, text.Text);
+                app.Notes.Set(open, head.Text, text.Text);
                 ShowMeta();
                 relist.Stop(); relist.Start();
             };
+            text.TextChanged += typed; head.TextChanged += typed;
+            head.PreviewKeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Down) { text.Focus(); e.Handled = true; } };
+            win.Get<Button>("NoteSave").Click += delegate { Save(flash); };
+            win.PreviewKeyDown += (s, e) => { if (Active && e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { Save(flash); e.Handled = true; } };
             relist.Tick += delegate { relist.Stop(); if (Active && query.Text == "") Fill(open); }; // under en søgning skal noten ikke forsvinde, mens den rettes
             app.Notes.Replaced += delegate
             {
                 if (open != null && !app.Notes.Has(open)) open = null;
                 if (!Active) { if (open == null) Load(null); return; }
+                if (open != null && head.Text != open.Heading) { loading = true; head.Text = open.Heading; loading = false; }
                 if (open != null && text.Text != open.Text) { int at = text.CaretIndex; loading = true; text.Text = open.Text; loading = false; text.CaretIndex = Math.Min(at, open.Text.Length); }
                 Refresh(open);
             };
             win.Activated += delegate { if (Active) Refresh(open); }; // noten kan være rettet i hurtigvisningen imens
             win.Get<Button>("NoteNew").Click += delegate { New(); };
-            win.Get<Button>("NoteCopy").Click += delegate { if (open != null && !open.Empty) flash(app.Copy(open.Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
-            win.Get<Button>("NotePhone").Click += delegate { if (open != null) PhoneDialog.Show(app, win, open.Text, false); };
+            win.Get<Button>("NoteCopy").Click += delegate { if (open != null && !open.Empty) flash(app.Copy(open.Body, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
+            win.Get<Button>("NotePhone").Click += delegate { if (open != null) PhoneDialog.Show(app, win, open.Body, false); };
             win.Get<Button>("NoteDelete").Click += delegate
             {
                 if (open == null) return;
@@ -172,7 +183,16 @@ namespace SmartClipboard
             if (query.Text != "") query.Text = "";
             app.Notes.DropEmpty(null);
             Refresh(app.Notes.Add(""));
-            text.Focus();
+            head.Focus();
+        }
+
+        /// <summary>Noten gemmes også af sig selv, men knappen skriver den til disken med det samme og siger til.</summary>
+        void Save(Action<string> flash)
+        {
+            if (open == null) return;
+            if (open.Empty) { flash("Skriv en overskrift eller noget tekst først"); return; }
+            if (app.SaveNotes()) flash("Note gemt");
+            relist.Stop(); if (query.Text == "") Fill(open);
         }
 
         /// <summary>En tom note, man har forladt, bliver ikke liggende.</summary>
@@ -182,7 +202,7 @@ namespace SmartClipboard
         {
             Fill(select ?? open);
             var r = list.SelectedItem as NoteRow;
-            if (r == null || r.Item != open || text.Text != open.Text) Load(r == null ? null : r.Item);
+            if (r == null || r.Item != open || text.Text != open.Text || head.Text != open.Heading) Load(r == null ? null : r.Item);
             detail.Visibility = open == null ? Visibility.Hidden : Visibility.Visible;
         }
 
@@ -201,8 +221,8 @@ namespace SmartClipboard
         {
             if (open != null && open != n && open.Empty) { app.Notes.Remove(open); relist.Start(); }
             open = n;
-            loading = true; text.Text = n == null ? "" : n.Text; loading = false;
-            text.IsUndoEnabled = false; text.IsUndoEnabled = true; // Ctrl+Z må ikke hente den forrige note
+            loading = true; text.Text = n == null ? "" : n.Text; head.Text = n == null ? "" : n.Heading; loading = false;
+            text.IsUndoEnabled = false; text.IsUndoEnabled = true; head.IsUndoEnabled = false; head.IsUndoEnabled = true; // Ctrl+Z må ikke hente den forrige note
             text.ScrollToHome();
             detail.Visibility = n == null ? Visibility.Hidden : Visibility.Visible;
             ShowMeta();

@@ -30,11 +30,16 @@ namespace SmartClipboard
         public static readonly Geometry Note = G("M5,3 H15 L20,8 V21 H5 Z M15,3 V8 H20 M9,12.5 H16 M9,16.5 H14");
         static Geometry G(string d) { var g = Geometry.Parse(d); g.Freeze(); return g; }
         public static Geometry Icon(Kind k) { return Icons[k]; }
+        // CMD er C:\ og Linux er $, så de kan kendes fra PowerShells >_ på et øjeblik.
+        static readonly Geometry CmdIcon = G("M9,8.6 A4,4.4 0 1 0 9,15.4 M12.6,9.6 V9.7 M12.6,14.6 V14.7 M16,6.5 L20.5,17.5"), ShellIcon = G("M16,8 C15.6,5.4 8.2,5.2 8.2,8.8 C8.2,12.4 16,11.4 16,15.2 C16,18.8 8.4,18.6 8,16 M12,3.4 V20.6");
+        public static Geometry Icon(Kind k, string shell) { return k != Kind.Command || shell == CmdRef.Ps ? Icons[k] : shell == CmdRef.Cmd ? CmdIcon : ShellIcon; }
+        public static Brush Ink(Kind k, string shell) { return k == Kind.Command && shell == CmdRef.Cmd ? Coral : Ink(k); }
+        public static Brush Tint(Kind k, string shell) { return k == Kind.Command && shell == CmdRef.Cmd ? CoralT : Tint(k); }
 
         // Fire farver med betydning: blå netværk, grøn kommando, gul følsomt og stier, grå tekst.
-        static readonly Brush Blue = B("#62B3FF"), Green = B("#6FDDB0"), Gold = B("#F4C56A"), Violet = B("#C3AEFF"), Grey = B("#A9BBD1"),
+        static readonly Brush Blue = B("#62B3FF"), Green = B("#6FDDB0"), Gold = B("#F4C56A"), Violet = B("#C3AEFF"), Grey = B("#A9BBD1"), Coral = B("#FF9F7F"),
             Dim = B("#7F95B0"), Fg = B("#EAF1FA"), FieldBg = B("#2E5C8F"), White = B("#FFFFFF");
-        static readonly Brush BlueT = B("#2462B3FF"), GreenT = B("#226FDDB0"), GoldT = B("#24F4C56A"), VioletT = B("#26C3AEFF"), GreyT = B("#1FA9BBD1");
+        static readonly Brush BlueT = B("#2462B3FF"), GreenT = B("#226FDDB0"), GoldT = B("#24F4C56A"), VioletT = B("#26C3AEFF"), GreyT = B("#1FA9BBD1"), CoralT = B("#24FF9F7F");
         static Brush B(string c) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
 
         public static Brush Ink(Kind k)

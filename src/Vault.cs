@@ -96,10 +96,16 @@ namespace SmartClipboard
 
         public static List<Note> Notes(List<Note> old, List<Note> mine, List<Note> theirs)
         {
-            return Three(old, mine, theirs, n => n.Id, n => n.Text, n => n.Changed, false, (o, m, t) =>
+            // En pc med en version fra før overskrifterne skriver noten uden. Det er ikke en rettelse.
+            foreach (var t in theirs.Where(x => x.Heading == null))
+            {
+                var known = mine.FirstOrDefault(x => x.Id == t.Id) ?? (old ?? new List<Note>()).FirstOrDefault(x => x.Id == t.Id);
+                t.Heading = known == null ? "" : known.Heading ?? "";
+            }
+            return Three(old, mine, theirs, n => n.Id, n => (n.Heading ?? "") + "\0" + n.Text, n => n.Changed, false, (o, m, t) =>
             {
                 Note win = m.Changed >= t.Changed ? m : t, lose = win == m ? t : m;
-                var c = Copy(lose); c.Id = Guid.NewGuid().ToString("N"); c.Text = "Anden udgave: " + c.Text;
+                var c = Copy(lose); c.Id = Guid.NewGuid().ToString("N"); if (c.Named) c.Heading = "Anden udgave: " + c.Heading; else c.Text = "Anden udgave: " + c.Text;
                 return new[] { win, c };
             }).OrderBy(n => n.Id, StringComparer.Ordinal).ToList(); // rækkefølgen skal være den samme på alle pc'er
         }

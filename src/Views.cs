@@ -34,7 +34,7 @@ namespace SmartClipboard
         public Row(ClipItem i)
         {
             Item = i; Tag = i.Tag; Preview = i.Preview; Fav = i.Favorite;
-            Icon = Look.Icon(i.Kind); Ink = Look.Ink(i.Kind); Tint = Look.Tint(i.Kind);
+            Icon = Look.Icon(i.Kind, i.Shell); Ink = Look.Ink(i.Kind, i.Shell); Tint = Look.Tint(i.Kind, i.Shell);
             Badge = i.Kind == Kind.Command && i.Shell != CmdRef.Other ? i.Tag : null;
             // Under et navn vises kommandoen; ellers første linje af beskrivelsen.
             string sub = i.Shared != null && i.Shared.Conflict ? "Konfliktkopi. " + i.Shared.History : i.Kind == Kind.Command && !string.IsNullOrEmpty(i.Title) ? i.Text : i.Note;
@@ -541,7 +541,7 @@ namespace SmartClipboard
             string body = it.Kind == Kind.Secret
                 ? "Indholdet ligner noget følsomt og vises derfor ikke. Du kan stadig kopiere det." + (it.Favorite ? "" : " Det glemmes efter 5 minutter.")
                 : it.Text;
-            icon.Data = Look.Icon(it.Kind); icon.Stroke = Look.Ink(it.Kind); tile.Background = Look.Tint(it.Kind);
+            icon.Data = Look.Icon(it.Kind, it.Shell); icon.Stroke = Look.Ink(it.Kind, it.Shell); tile.Background = Look.Tint(it.Kind, it.Shell);
             int lines = it.Text.Split('\n').Length;
             string size = it.Kind == Kind.Secret ? "" : lines > 1 ? ", " + lines + " linjer" : ", " + it.Text.Length + " tegn";
             meta.Text = (string.IsNullOrEmpty(it.Title) ? "" : (it.Kind == Kind.Command ? ShellName(it.Shell) : Heading(it.Kind)) + ", ") + (string.IsNullOrEmpty(it.Title) ? "Brugt " : "brugt ") + it.Used.ToLocalTime().ToString("d. MMM 'kl.' HH:mm", new System.Globalization.CultureInfo("da-DK")) + size;
@@ -806,9 +806,7 @@ namespace SmartClipboard
             if (AnyMenu) return;
             if (editor.Active)
             {
-                // Mens der skrives i en note, hører alle andre taster til teksten.
-                if (key != Key.Escape && key != Key.Tab && !(key == Key.E && mods == ModifierKeys.Control)) return;
-                e.Handled = true; Query.Focus(); return;
+                e.Handled = editor.OnKey(key, mods); return;
             }
             if (customers.Active && customers.OnKey(key, mods, TextSelected) || notes.Active && notes.OnKey(key, mods, TextSelected)) { e.Handled = true; return; }
             if (key == Key.C && mods == ModifierKeys.Control && (TextSelected || it == null)) return;
@@ -844,37 +842,72 @@ namespace SmartClipboard
         sealed class PopupEditor
         {
             readonly PopupView view;
-            readonly TextBox box;
-            Action<string> save;
+            readonly TextBox box, head;
+            Action save;
             object shown;
             bool loading;
 
             public PopupEditor(PopupView view)
             {
                 this.view = view;
-                box = view.Win.Get<TextBox>("NoteEdit");
-                box.TextChanged += delegate { if (!loading && save != null) save(box.Text); };
-                box.GotKeyboardFocus += delegate { Look.KeyHints(view.footer, "Esc", "Færdig. Noten gemmes, mens du skriver"); };
-                box.LostKeyboardFocus += delegate { if (view.Win.IsVisible) view.Win.Dispatcher.BeginInvoke(new Action(() => { if (!Active && view.Win.IsVisible) view.Refresh(false); })); };
+                box = view.Win.Get<TextBox>("NoteEdit"); head = view.Win.Get<TextBox>("NoteHead");
+                foreach (var t in new[] { box, head })
+                {
+                    t.TextChanged += delegate { view.Win.Get<TextBlock>("NoteHeadHint").Show(head.Text == ""); if (!loading && save != null) save(); };
+                    t.GotKeyboardFocus += delegate { Look.KeyHints(view.footer, "Ctrl S", "Gem", "Esc", "Tilbage. Teksten gemmes også, mens du skriver"); Buttons(true); };
+                    t.LostKeyboardFocus += delegate { if (view.Win.IsVisible) view.Win.Dispatcher.BeginInvoke(new Action(() => { if (Active || !view.Win.IsVisible) return; Buttons(false); view.Refresh(false); })); };
+                }
             }
+            void Buttons(bool editing) { view.Win.Get<Button>("NoteSave").Show(editing); view.Win.Get<Button>("NoteInsert").Show(!editing); }
             /// <summary>Der skrives i noten lige nu. Så må listen ikke bygges om.</summary>
-            public bool Active { get { return box.IsKeyboardFocused; } }
+            public bool Active { get { return box.IsKeyboardFocused || head.IsKeyboardFocused; } }
             public object Shown { get { return shown; } }
+            public string Text { get { return box.Text; } }
+            public string Heading { get { return head.Text; } }
 
-            public void Open(object note, string text, Action<string> save)
+            /// <param name="heading">Null når noten ikke har en overskrift, som på en kunde.</param>
+            public void Open(object note, string heading, string text, Action save)
             {
                 this.save = save;
-                if (shown != note || box.Text != text)
-                {
-                    bool same = shown == note; int at = box.CaretIndex;
-                    loading = true; box.Text = text; loading = false;
-                    if (same) box.CaretIndex = Math.Min(at, text.Length);
-                    else { box.IsUndoEnabled = false; box.IsUndoEnabled = true; box.ScrollToHome(); } // Ctrl+Z må ikke hente en anden note
-                }
+                view.Win.Get<Grid>("NoteHeadBox").Show(heading != null);
+                bool same = shown == note;
+                Fill(head, heading ?? "", same); Fill(box, text, same);
                 shown = note;
+            }
+            void Fill(TextBox t, string text, bool same)
+            {
+                if (same && t.Text == text) return;
+                int at = t.CaretIndex;
+                loading = true; t.Text = text; loading = false;
+                if (same) t.CaretIndex = Math.Min(at, text.Length);
+                else { t.IsUndoEnabled = false; t.IsUndoEnabled = true; t.ScrollToHome(); } // Ctrl+Z må ikke hente en anden note
             }
             public void Close() { save = null; shown = null; }
             public void Focus() { box.Focus(); box.CaretIndex = box.Text.Length; box.ScrollToEnd(); }
+            public void FocusHeading() { head.Focus(); }
+
+            /// <summary>Sand, hvis tasten er brugt. Alle andre taster hører til teksten.</summary>
+            public bool OnKey(Key key, ModifierKeys mods)
+            {
+                if (key == Key.S && mods == ModifierKeys.Control) view.SaveNote();
+                else if (key == Key.Escape || key == Key.E && mods == ModifierKeys.Control) view.Query.Focus();
+                else if (head.IsKeyboardFocused && (key == Key.Enter || key == Key.Down || key == Key.Tab)) Focus();
+                else if (key == Key.Tab && mods == ModifierKeys.Shift && head.IsVisible) head.Focus();
+                else if (key == Key.Tab) view.Query.Focus();
+                else return false;
+                return true;
+            }
+        }
+
+        /// <summary>Knappen Gem og Ctrl + S, både for noter og for noten på en kunde.</summary>
+        void SaveNote()
+        {
+            var n = editor.Shown as Note;
+            if (n != null && n.Empty) { Flash("Skriv en overskrift eller noget tekst først"); return; }
+            bool ok = n != null ? App.SaveNotes() : App.SaveCustomers();
+            Query.Focus();
+            // Listen bygges om, når feltet slipper fokus. Beskeden skal vises bagefter.
+            if (ok) Win.Dispatcher.BeginInvoke(new Action(() => { if (Win.IsVisible) Flash("Note gemt"); }), DispatcherPriority.Background);
         }
 
         // ---------- Fanen Noter ----------
@@ -898,9 +931,10 @@ namespace SmartClipboard
                 list.SelectionChanged += delegate { ShowSelected(); };
                 list.MouseDoubleClick += delegate { Enter(Selected); };
                 Func<Note> now = () => view.editor.Shown as Note;
-                view.Win.Get<Button>("NoteInsert").Click += delegate { if (now() != null) view.UseText(now().Text, false); };
-                view.Win.Get<Button>("NoteCopy").Click += delegate { if (now() != null) view.Flash(app.Copy(now().Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
-                view.Win.Get<Button>("NotePhone").Click += delegate { var n = now(); if (n != null) view.Dialog(() => { PhoneDialog.Show(app, null, n.Text, false); return false; }); };
+                view.Win.Get<Button>("NoteSave").Click += delegate { view.SaveNote(); };
+                view.Win.Get<Button>("NoteInsert").Click += delegate { if (now() != null) view.UseText(now().Body, false); };
+                view.Win.Get<Button>("NoteCopy").Click += delegate { if (now() != null) view.Flash(app.Copy(now().Body, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
+                view.Win.Get<Button>("NotePhone").Click += delegate { var n = now(); if (n != null) view.Dialog(() => { PhoneDialog.Show(app, null, n.Body, false); return false; }); };
                 view.Win.Get<Button>("NoteOpen").Click += delegate { var n = now(); if (n != null) { app.OpenNote(n); view.Hide(); } };
                 view.Win.Get<Button>("NoteDelete").Click += delegate
                 {
@@ -956,7 +990,7 @@ namespace SmartClipboard
             void Edit(Note n)
             {
                 view.Show(Side.Note, true);
-                view.editor.Open(n, n.Text, t => app.Notes.Set(n, t));
+                view.editor.Open(n, n.Heading, n.Text, () => app.Notes.Set(n, view.editor.Heading, view.editor.Text));
                 view.Win.Get<TextBlock>("NoteMeta").Text = "Oprettet " + n.Created.ToLocalTime().ToString("d. MMMM yyyy", new System.Globalization.CultureInfo("da-DK")) + ". Gemmes automatisk.";
             }
 
@@ -968,13 +1002,13 @@ namespace SmartClipboard
                 filling = true; list.SelectedIndex = -1; filling = false;
                 view.Win.Get<StackPanel>("EmptyBox").Show(false);
                 Edit(app.Notes.Add(""));
-                view.editor.Focus();
+                view.editor.FocusHeading();
             }
 
             void Enter(NoteRow r)
             {
                 if (r == null) return;
-                if (r.Item == null) Save(); else view.UseText(r.Item.Text, false);
+                if (r.Item == null) Save(); else view.UseText(r.Item.Body, false);
             }
             void Save()
             {
@@ -994,7 +1028,7 @@ namespace SmartClipboard
                     list.ScrollIntoView(list.SelectedItem);
                 }
                 else if (key == Key.Enter) { if (mods == ModifierKeys.Control) Save(); else Enter(r); }
-                else if (key == Key.C && mods == ModifierKeys.Control && r != null && r.Item != null && !textSelected) { app.Copy(r.Item.Text, false); view.Hide(); Native.SetForegroundWindow(view.target); }
+                else if (key == Key.C && mods == ModifierKeys.Control && r != null && r.Item != null && !textSelected) { app.Copy(r.Item.Body, false); view.Hide(); Native.SetForegroundWindow(view.target); }
                 else if (key == Key.E && mods == ModifierKeys.Control) { if (r != null && r.Item != null) view.editor.Focus(); }
                 // Åbn først, og skjul bagefter. Ellers giver Windows fokus til et andet program.
                 else if (key == Key.O && mods == ModifierKeys.Control) { if (r != null && r.Item != null) { app.OpenNote(r.Item); view.Hide(); } }
@@ -1003,7 +1037,7 @@ namespace SmartClipboard
             }
         }
 
-        // ---------- Fanen Kunder ----------
+        // ---------- Fanen Kundenoter ----------
 
         /// <summary>Kunderne i popuppen: vælg en kunde, og indsæt en af oplysningerne.</summary>
         sealed class PopupCustomers
@@ -1116,7 +1150,7 @@ namespace SmartClipboard
                 view.Win.Get<TextBlock>("CustMeta").Text = CustomerPanel.StatusOf(c) + ".";
                 view.Win.Get<Button>("CustDone").Content = c.Done.HasValue ? "Åbn igen" : "Færdig";
                 view.Win.Get<Button>("CustCopy").IsEnabled = CustomerPanel.CanCopy(c);
-                view.editor.Open(c, c.Note ?? "", t => app.Customers.SetNote(c, t, c.NoteToWord));
+                view.editor.Open(c, null, c.Note ?? "", () => app.Customers.SetNote(c, view.editor.Text, c.NoteToWord));
                 loading = true; noteWord.IsChecked = c.NoteToWord; loading = false;
                 NoteTools();
                 Cards.Show(c);

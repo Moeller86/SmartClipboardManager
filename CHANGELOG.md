@@ -1,5 +1,10 @@
 # Ændringer
 
+## 0.24.0
+- Noter har fået et felt til overskriften og en Gem-knap (Ctrl + S).
+- Fanen Kunder hedder nu Kundenoter.
+- CMD- og Linux-kommandoer har deres egne ikoner.
+
 ## 0.23.0
 - Forslag til kommandoer, mens du skriver et script.
 - Find kommando: skriv på dansk, hvad du vil gøre, og få en færdig kommando.

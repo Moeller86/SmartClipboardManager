@@ -83,22 +83,22 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 
 **Længere scripts:** vælg **Ny kommando** og **Hent fra fil...**, eller sæt scriptet ind. Der er plads til 200.000 tegn. **Gem som fil** (Alt + S) på et script med flere linjer laver en .ps1-, .cmd- eller .sh-fil.
 
-## Kunder: midlertidig dokumentation
+## Kundenoter: midlertidig dokumentation
 Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 
 1. Vælg en linje, og tryk **Ctrl + D**, eller højreklik og vælg **Læg til kunde**.
 2. Vælg kunden på listen, eller skriv for at søge. Et nyt navn opretter kunden. Udfyld emne (fx Printer) og hvad det er (fx IP-adresse). Kunde og emne huskes til næste gang.
-3. Åbn fanen **Kunder** i hovedvinduet, og vælg **Kopiér til Word**. Hvert emne bliver en overskrift med en tabel under.
+3. Åbn fanen **Kundenoter** i hovedvinduet, og vælg **Kopiér til Word**. Hvert emne bliver en overskrift med en tabel under.
 4. Vælg **Færdig**, når det er dokumenteret. Mappen slettes automatisk 30 dage efter.
 
-**Kunder i popuppen**
-- Fanen **Kunder** viser kundemapperne, og til højre ses den valgte kundes note og oplysninger. Enter eller dobbeltklik åbner kunden i listen, og Enter på en oplysning indsætter den. Esc går tilbage.
+**Kundenoter i popuppen**
+- Fanen **Kundenoter** viser kundemapperne, og til højre ses den valgte kundes note og oplysninger. Enter eller dobbeltklik åbner kunden i listen, og Enter på en oplysning indsætter den. Esc går tilbage.
 - Søg på tværs med fx `bager printer`. Skjulte koder vises som prikker, men indsættes rigtigt. Selve koden kan ikke findes ved søgning.
 - **Ctrl + C** på en kunde kopierer hele mappen til Word.
 
 **Billeder**
 - Tag et skærmklip med Win + Shift + S, åbn popuppen, og tryk **Ctrl + B**.
-- På fanen Kunder kan du også bruge **Ctrl + V**, **Nyt billede** eller trække filer ind.
+- På fanen Kundenoter kan du også bruge **Ctrl + V**, **Nyt billede** eller trække filer ind.
 - Billederne gemmes krypteret og kommer med til Word under det rigtige emne. Store billeder formindskes til højst 2560 punkter, og skjulte data som GPS-position fjernes.
 
 **Godt at vide**
@@ -108,7 +108,8 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 - Mapperne ligger på denne pc og i din datamappe, hvis du har valgt en.
 
 ## Noter
-- **Generelle noter** ligger på fanen **Noter**. Første linje bliver overskriften, og teksten gemmes, mens du skriver.
+- **Generelle noter** ligger på fanen **Noter** med en overskrift og en tekst. **Gem** (Ctrl + S) gemmer med det samme, og noten gemmes også, mens du skriver. Uden overskrift vises første linje i listen.
+- Når en note kopieres eller indsættes, kommer kun teksten med, ikke overskriften.
 - **Hurtig note:** åbn popuppen, tryk **Ctrl + N**, skriv noten, og tryk Enter. **Ctrl + Enter** gemmer en ny, også når søgningen rammer en eksisterende note.
 - I popuppen vises den valgte note i fuld længde til højre. Klik i den, eller tryk **Ctrl + E**, for at rette. Esc går tilbage til søgningen. Enter indsætter noten, og **Ctrl + O** åbner den i hovedvinduet.
 - **Noter om en kunde** skrives øverst på kunden i hovedvinduet eller med **Ctrl + E** på kunden i popuppen. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
