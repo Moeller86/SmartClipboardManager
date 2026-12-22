@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  workflow_dispatch:   # knappen Run workflow udgiver versionen fra projektfilen
 
 permissions:
   contents: write
@@ -42,11 +43,12 @@ jobs:
           path: bin/Release/net48/SmartClipboard.exe
 
       - name: Udgiv
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
           $m = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## $([regex]::Escape($v))\s*$(.*?)(?=^## |\z)")
           Set-Content noter.md ($m.Success ? $m.Groups[1].Value.Trim() : "Version $v")
-          gh release create $env:GITHUB_REF_NAME bin/Release/net48/SmartClipboard.exe --title "Smart Clipboard $v" --notes-file noter.md
+          gh release create "v$v" --target $env:GITHUB_SHA bin/Release/net48/SmartClipboard.exe --title "Smart Clipboard $v" --notes-file noter.md
+          if ($LASTEXITCODE) { throw "Version $v kunne ikke udgives. Findes den allerede?" }

@@ -129,5 +129,7 @@ Det indbyggede opslag (`ui\commands.gz`) er uddrag, forkortet og renset for form
 
 ## Udgiv en ny version
 1. Ret `<Version>` i `SmartClipboard.csproj` og versionen i `app.manifest`, og beskriv ændringerne øverst i `CHANGELOG.md`.
-2. Send et mærke, der passer til versionen: `git tag v0.13.0` og `git push origin v0.13.0`.
-3. GitHub bygger programmet og opretter udgivelsen. Passer mærke og version ikke sammen, stopper den.
+2. Send ændringerne til `main`, og vent til bygningen er grøn.
+3. Gå til **Actions**, **Byg**, **Run workflow** på GitHub. Så bygges programmet, og udgivelsen oprettes med teksten fra `CHANGELOG.md`.
+
+Lageret skal være offentligt, for at programmet kan hente opdateringer uden login.
