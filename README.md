@@ -109,6 +109,13 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 - **Noter om en kunde** skrives øverst på kunden i hovedvinduet eller med **Ctrl + E** på kunden i popuppen. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
 - Noter gemmes krypteret og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
 
+## Vis på mobil
+**Vis på mobil** (Alt + Q) viser linjen som en QR-kode. Peg mobilens kamera på den: links kan åbnes, og tekst kan kopieres.
+
+- Koden laves på pc'en, og intet sendes over nettet. Mobilen behøver ingen app eller konto.
+- Der er plads til cirka 1.000 tegn. Billeder kan ikke overføres på den måde.
+- Findes også på noter og ved højreklik på en kundes oplysning. Alle, der kan se skærmen, kan scanne koden.
+
 ## Skriv som tastetryk
 Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM og login-billeder.
 
@@ -164,6 +171,7 @@ Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst 
 - `src\Customers.cs`, `src\CustomerViews.cs` kundemapper
 - `src\Notes.cs` noter
 - `src\Vault.cs` datamappen: kryptering, fletning og synkronisering
+- `src\Qr.cs` QR-kode til mobilen
 - `src\Runner.cs` kør kommandoer
 - `src\Pictures.cs` billeder og Word-formatet
 - `src\Shared.cs` den fælles mappe

@@ -145,6 +145,7 @@ namespace SmartClipboard
             current = it == null ? new List<ToolAction>() : Tools.For(it.Kind, it.Text, it.Shell, App.Store.Cfg);
             if (it != null && Runner.Can(it.Kind, it.Shell)) current.Insert(0, new ToolAction { Key = 'K', Label = "Kør...", Launch = () => RunItem(it) });
             if (it != null && it.Kind == Kind.Command && it.Text.Trim().IndexOf('\n') >= 0) current.Add(new ToolAction { Key = 'S', Label = "Gem som fil", Launch = () => SaveFile(it) });
+            if (it != null) current.Add(new ToolAction { Key = 'Q', Label = "Vis på mobil", Launch = () => ToPhone(it) });
             actions.Children.Clear();
             foreach (var a in current) AddButton(a);
             if (it != null && offered != null) OfferNote(it, offered);
@@ -191,6 +192,14 @@ namespace SmartClipboard
             if ((DialogOwner != null ? d.ShowDialog(DialogOwner) : d.ShowDialog()) != true) return;
             try { Runner.Save(d.FileName, it.Text, it.Shell); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Tell("Filen kunne ikke gemmes. " + ex.Message, "Gem som fil"); }
+        }
+
+        void ToPhone(ClipItem it)
+        {
+            bool secret;
+            string s = it.Insert;
+            if (it.Kept && it.Kind != Kind.Secret && Fields.In(s).Count > 0) s = Fields.Ask(it, DialogOwner, true, out secret, "Fortsæt"); else secret = it.Kind == Kind.Secret;
+            if (s != null) PhoneDialog.Show(App, DialogOwner, s, secret);
         }
 
         void RunItem(ClipItem it)
@@ -877,6 +886,7 @@ namespace SmartClipboard
                 Func<Note> now = () => view.editor.Shown as Note;
                 view.Win.Get<Button>("NoteInsert").Click += delegate { if (now() != null) view.UseText(now().Text, false); };
                 view.Win.Get<Button>("NoteCopy").Click += delegate { if (now() != null) view.Flash(app.Copy(now().Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
+                view.Win.Get<Button>("NotePhone").Click += delegate { var n = now(); if (n != null) view.Dialog(() => { PhoneDialog.Show(app, null, n.Text, false); return false; }); };
                 view.Win.Get<Button>("NoteOpen").Click += delegate { var n = now(); if (n != null) { app.OpenNote(n); view.Hide(); } };
                 view.Win.Get<Button>("NoteDelete").Click += delegate
                 {
@@ -1153,7 +1163,11 @@ namespace SmartClipboard
                 {
                     Add("Indsæt", "Enter", () => Use(r.Fact, true));
                     Add("Kopiér", "Ctrl+C", () => Use(r.Fact, false));
-                    if (r.Fact.Image == null) Add("Skriv som tastetryk...", "Ctrl+T", () => TypeOut(r.Fact));
+                    if (r.Fact.Image == null)
+                    {
+                        Add("Skriv som tastetryk...", "Ctrl+T", () => TypeOut(r.Fact));
+                        Add("Vis på mobil", "", () => view.Dialog(() => { PhoneDialog.Show(app, null, r.Fact.Value, r.Fact.Hidden); return false; }));
+                    }
                 }
                 Menu.PlacementTarget = list; Menu.IsOpen = true;
             }

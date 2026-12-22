@@ -107,6 +107,7 @@
             <WrapPanel x:Name="NoteButtons" Grid.Row="4" Margin="0,12,0,0">
               <Button x:Name="NoteInsert" Style="{StaticResource Primary}" Content="Indsæt" Focusable="False"/>
               <Button x:Name="NoteCopy" Content="Kopiér" Focusable="False"/>
+              <Button x:Name="NotePhone" Content="Vis på mobil" Focusable="False"/>
               <Button x:Name="NoteOpen" Style="{StaticResource Quiet}" Content="Åbn i hovedvinduet" Focusable="False"/>
               <Button x:Name="NoteDelete" Style="{StaticResource Quiet}" Content="Slet" Focusable="False"/>
             </WrapPanel>

@@ -129,6 +129,7 @@ namespace SmartClipboard
 
             var menu = new ContextMenu();
             MenuAdd(menu, "Ret...", () => edit(c, f));
+            if (f.Image == null) MenuAdd(menu, "Vis på mobil", () => PhoneDialog.Show(app, owner(), f.Value, f.Hidden));
             MenuAdd(menu, "Flyt op", () => app.Customers.Move(c, f, -1));
             MenuAdd(menu, "Flyt ned", () => app.Customers.Move(c, f, 1));
             MenuAdd(menu, "Slet", () =>

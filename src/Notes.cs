@@ -155,6 +155,7 @@ namespace SmartClipboard
             win.Activated += delegate { if (Active) Refresh(open); }; // noten kan være rettet i hurtigvisningen imens
             win.Get<Button>("NoteNew").Click += delegate { New(); };
             win.Get<Button>("NoteCopy").Click += delegate { if (open != null && !open.Empty) flash(app.Copy(open.Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
+            win.Get<Button>("NotePhone").Click += delegate { if (open != null) PhoneDialog.Show(app, win, open.Text, false); };
             win.Get<Button>("NoteDelete").Click += delegate
             {
                 if (open == null) return;

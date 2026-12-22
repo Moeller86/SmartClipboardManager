@@ -93,6 +93,7 @@
       <DockPanel x:Name="NoteDetail" Margin="24,20,24,0">
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
           <Button x:Name="NoteCopy" Style="{StaticResource Primary}" Content="Kopiér"/>
+          <Button x:Name="NotePhone" Content="Vis på mobil"/>
           <Button x:Name="NoteDelete" Style="{StaticResource Quiet}" Content="Slet"/>
         </WrapPanel>
         <TextBlock x:Name="NoteMeta" DockPanel.Dock="Bottom" FontSize="12" Foreground="{StaticResource Muted}" Margin="2,9,0,0"/>

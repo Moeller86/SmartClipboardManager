@@ -1,5 +1,8 @@
 # Ændringer
 
+## 0.22.0
+- Vis på mobil: viser tekst, links, noter og kundeoplysninger som en QR-kode, du scanner med mobilens kamera.
+
 ## 0.21.0
 - Hurtigvisningen har fået højre side som i hovedvinduet: kommandoer med farver, beskrivelse og knapper, hele noten og alle kundens oplysninger.
 - Opret kommandoer, favoritter, kunder og noter direkte fra hurtigvisningen. Ctrl + K er en ny kommando.
