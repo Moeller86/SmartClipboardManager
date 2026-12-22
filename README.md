@@ -23,7 +23,7 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Tab | Skifter mellem historik, favoritter, kommandoer og fælles |
 
 ## Opdatering
-Programmet ser efter nye versioner på GitHub ved start og hver 6. time, henter dem i baggrunden og tager dem i brug ved næste start. **Opdatér** i hovedvinduet eller menuen ved uret gør det med det samme. Det kan slås fra i Indstillinger.
+Programmet søger kun efter en ny version, når du selv beder om det: **Søg efter opdatering** i Indstillinger eller i menuen ved uret. Findes der en, hentes den, og programmet genstarter i den nye version med det samme. Ændringer i Indstillinger, der ikke er gemt, går tabt ved genstarten.
 
 Filen godtages kun fra dette lager, når kontrolsummen fra GitHub passer, og versionen er nyere. Ligger programmet et sted, du ikke må skrive, fx Program Files, opdaterer det ikke sig selv.
 
@@ -116,7 +116,7 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - `src\Shared.cs` den fælles mappe
 - `src\Fields.cs` felter i gemte tekster
 - `src\Namer.cs` navneforslag
-- `src\Updater.cs` automatisk opdatering
+- `src\Updater.cs` opdatering fra GitHub
 - `src\Store.cs` historik, favoritter, kryptering
 - `src\Native.cs` Win32
 - `src\Look.cs` ikoner, farver og syntaksfarvning

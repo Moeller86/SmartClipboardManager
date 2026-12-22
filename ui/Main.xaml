@@ -44,7 +44,6 @@
     <DockPanel Grid.Column="1" Background="{StaticResource Panel}">
       <DockPanel DockPanel.Dock="Bottom" Margin="24,10,14,6">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button x:Name="Update" Style="{StaticResource Primary}" Visibility="Collapsed"/>
           <Button x:Name="Pause" Style="{StaticResource Quiet}" Content="Pause"/>
           <Button x:Name="Options" Style="{StaticResource Quiet}" Content="Indstillinger"/>
         </StackPanel>

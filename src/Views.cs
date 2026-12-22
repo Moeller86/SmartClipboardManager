@@ -573,7 +573,7 @@ namespace SmartClipboard
         readonly Border tile;
         string painted;
         bool hasPaint;
-        readonly Button copy, fav, edit, del, pause, update;
+        readonly Button copy, fav, edit, del, pause;
         readonly Grid detail;
         readonly CustomerPanel customers;
         readonly DispatcherTimer note = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -603,7 +603,6 @@ namespace SmartClipboard
             fav.Click += delegate { if (Selected != null) Star(Selected); };
             edit.Click += delegate { EditItem(Selected, null, Win); };
             del.Click += delegate { if (Selected != null) Delete(Selected); };
-            update = Win.Get<Button>("Update"); update.Click += delegate { App.RestartToUpdate(); };
             pause.Click += delegate { App.SetPaused(!App.Paused); };
             Win.Get<Button>("NewFav").Click += delegate { EditItem(null, null, Win); };
             Win.Get<Button>("NewCmd").Click += delegate { EditItem(null, CmdRef.Ps, Win); };
@@ -665,8 +664,6 @@ namespace SmartClipboard
 
         public void ShowStatus()
         {
-            update.Show(App.Ready != null);
-            if (App.Ready != null) update.Content = "Opdatér til " + App.Ready;
             pause.Content = App.Paused ? "Fortsæt" : "Pause";
             status.Foreground = (Brush)Application.Current.Resources[App.Paused || App.HotkeyProblem ? "Amber" : "Muted"];
             if (!App.Paused && !App.HotkeyProblem && App.Shared.Problem != null && Showing == Filter.Shared) { status.Text = App.Shared.Problem; return; }
@@ -768,13 +765,14 @@ namespace SmartClipboard
             var cfg = app.Store.Cfg;
             var hot = w.Get<TextBox>("Hotkey"); var max = w.Get<TextBox>("Max"); var exp = w.Get<TextBox>("Expire"); var ssh = w.Get<TextBox>("Ssh"); var delay = w.Get<TextBox>("Delay");
             var share = w.Get<TextBox>("Share"); var me = w.Get<TextBox>("Me");
-            var upd = w.Get<CheckBox>("AutoUpdate"); var ver = w.Get<TextBlock>("Version"); var look = w.Get<Button>("Check");
-            upd.IsChecked = app.Store.Cfg.AutoUpdate; ver.Text = "Version " + Updater.Current;
+            var ver = w.Get<TextBlock>("Version"); var look = w.Get<Button>("Check");
+            ver.Text = "Version " + Updater.Current;
             look.Click += async delegate
             {
                 look.IsEnabled = false; ver.Text = "Søger efter ny version...";
-                ver.Text = await app.CheckForUpdate();
-                look.IsEnabled = true;
+                var r = await app.FindUpdate();
+                ver.Text = r.Item2; look.IsEnabled = true;
+                if (r.Item1 && w.IsVisible) { app.UpdateAfterSettings(); w.Close(); }
             };
             share.Text = app.Store.Cfg.SharedFolder; me.Text = app.Store.Cfg.MyName;
             var auto = w.Get<CheckBox>("Auto"); var sec = w.Get<CheckBox>("Secrets"); var err = w.Get<TextBlock>("Error");
@@ -825,7 +823,7 @@ namespace SmartClipboard
                 cfg.HotMods = mods; cfg.HotVk = vk; cfg.MaxItems = m; cfg.ExpireHours = int.Parse(exp.Text.Trim()); cfg.TypeDelay = int.Parse(delay.Text.Trim());
                 cfg.SshUser = ssh.Text.Trim(); cfg.KeepSecrets = sec.IsChecked == true;
                 bool moved = !cfg.SharedFolder.Equals(sharePath, StringComparison.OrdinalIgnoreCase);
-                cfg.SharedFolder = sharePath; cfg.MyName = me.Text.Trim(); cfg.AutoUpdate = upd.IsChecked == true;
+                cfg.SharedFolder = sharePath; cfg.MyName = me.Text.Trim();
                 try { app.Autostart = auto.IsChecked == true; app.Store.SaveSettings(); }
                 catch (Exception ex) { err.Text = "Kunne ikke gemme: " + ex.Message; err.Show(true); return; }
                 app.Store.PurgeAndNotify();

@@ -76,7 +76,6 @@ namespace SmartClipboard
         [DataMember] public uint HotMods;              // MOD_* fra Win32
         [DataMember] public uint HotVk;
         [DataMember] public bool TrayHintShown;
-        [DataMember] public bool AutoUpdate = true;
         [DataMember] public string SharedFolder = "";
         [DataMember] public string MyName = "";
         [DataMember] public KeyLayout TypeLayout;
@@ -84,7 +83,7 @@ namespace SmartClipboard
 
         [OnDeserializing] void Defaults(StreamingContext c)
         {
-            MaxItems = 100; ExpireHours = 24; KeepSecrets = true; SshUser = ""; TypeDelay = 15; AutoUpdate = true;
+            MaxItems = 100; ExpireHours = 24; KeepSecrets = true; SshUser = ""; TypeDelay = 15;
         }
         public void Clamp()
         {

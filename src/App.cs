@@ -43,8 +43,6 @@ namespace SmartClipboard
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SmartClipboard.Show"))
             {
                 if (!first) { wake.Set(); return; } // kører allerede: vis det vindue
-                // En version, der blev hentet sidst, tages i brug nu, før noget vises.
-                if (Array.IndexOf(args, "--opdateret") < 0 && Updater.Apply(DataFolder, Array.IndexOf(args, "--tray") >= 0)) return;
                 var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Startup += delegate { app.Start(Array.IndexOf(args, "--tray") >= 0, wake); };
                 app.Run();
@@ -107,9 +105,7 @@ namespace SmartClipboard
             if (!hidden) main.Open();
 
             Updater.CleanUp(data);
-            var firstCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-            firstCheck.Tick += delegate { firstCheck.Interval = TimeSpan.FromHours(6); if (Store.Cfg.AutoUpdate) { var t = CheckForUpdate(); } };
-            firstCheck.Start();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--opdateret") >= 0) Balloon("Opdateret til version " + Updater.Current + ".", false);
         }
 
         static Stream Res(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream("ui." + name); }
@@ -174,7 +170,7 @@ namespace SmartClipboard
             pauseItem = new WF.ToolStripMenuItem("Pause", null, delegate { SetPaused(!Paused); });
             menu.Items.Add(pauseItem);
             menu.Items.Add("Indstillinger", null, delegate { OpenSettings(); });
-            updateItem = new WF.ToolStripMenuItem("Opdatér", null, delegate { RestartToUpdate(); }) { Visible = false };
+            updateItem = new WF.ToolStripMenuItem("Søg efter opdatering", null, delegate { var t = UpdateFromTray(); });
             menu.Items.Add(updateItem);
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Afslut", null, delegate { Exiting = true; Shutdown(); });
@@ -207,33 +203,41 @@ namespace SmartClipboard
 
         // ---------- Opdatering ----------
 
-        /// <summary>Hentet og klar til brug, eller null.</summary>
-        public Version Ready { get; private set; }
+        bool checking, restartToUpdate;
 
-        /// <summary>Returnerer en besked til brugeren. Bruges både automatisk og fra Indstillinger.</summary>
-        public async System.Threading.Tasks.Task<string> CheckForUpdate()
+        /// <summary>
+        /// Søger kun, når brugeren selv beder om det. Findes der en ny version, hentes den.
+        /// Item1 er sand, når den kan tages i brug med RestartToUpdate.
+        /// </summary>
+        public async System.Threading.Tasks.Task<Tuple<bool, string>> FindUpdate()
         {
+            if (checking) return Tuple.Create(false, "Der søges allerede efter en ny version.");
+            checking = true; updateItem.Enabled = false;
             try
             {
                 var v = await Updater.CheckAsync(DataFolder);
-                if (v == null) return "Du har den nyeste version.";
-                if (!Updater.CanInstall) return "Version " + v + " findes, men programmet er installeret af en administrator, som også skal opdatere det.";
-                if (Ready == null || Ready < v)
-                {
-                    Ready = v;
-                    updateItem.Text = "Genstart og opdatér til " + v; updateItem.Visible = true;
-                    Balloon("Version " + v + " er hentet. Den tages i brug, næste gang programmet starter.", false);
-                    StatusChanged();
-                }
-                return "Version " + v + " er hentet og klar.";
+                if (v == null) return Tuple.Create(false, "Du har den nyeste version, " + Updater.Current + ".");
+                if (!Updater.CanInstall) return Tuple.Create(false, "Version " + v + " findes, men programmet er installeret af en administrator, som også skal opdatere det.");
+                return Tuple.Create(true, "Version " + v + " er hentet. Programmet genstarter...");
             }
-            catch (InvalidOperationException ex) { return ex.Message; }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return "Opdateringen kunne ikke gemmes: " + ex.Message; }
+            catch (InvalidOperationException ex) { return Tuple.Create(false, ex.Message); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return Tuple.Create(false, "Opdateringen kunne ikke gemmes: " + ex.Message); }
+            finally { checking = false; updateItem.Enabled = true; }
         }
 
-        public void RestartToUpdate()
+        async System.Threading.Tasks.Task UpdateFromTray()
         {
-            if (ComponentDispatcher.IsThreadModal) { Balloon("Luk det åbne vindue først.", true); return; }
+            var r = await FindUpdate();
+            if (!r.Item1) Balloon(r.Item2, false);
+            else if (ComponentDispatcher.IsThreadModal) Balloon("Den nye version er hentet. Luk det åbne vindue, og vælg Søg efter opdatering igen.", true);
+            else RestartToUpdate();
+        }
+
+        /// <summary>Genstarter i den nye version, så snart Indstillinger er lukket.</summary>
+        public void UpdateAfterSettings() { restartToUpdate = true; }
+
+        void RestartToUpdate()
+        {
             TrySave();
             if (!Updater.Apply(DataFolder, !main.Win.IsVisible)) { Balloon("Opdateringen kunne ikke installeres. Programmet kører videre på version " + Updater.Current + ".", true); return; }
             Exiting = true; Shutdown();
@@ -244,6 +248,7 @@ namespace SmartClipboard
             if (settingsOpen) return;
             settingsOpen = true;
             try { SettingsView.Open(this, main.Win); } finally { settingsOpen = false; }
+            if (restartToUpdate) { restartToUpdate = false; RestartToUpdate(); }
         }
 
         static void LogError(Exception ex)

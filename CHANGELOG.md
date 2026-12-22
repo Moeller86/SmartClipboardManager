@@ -1,5 +1,8 @@
 # Ændringer
 
+## 0.13.0
+- Programmet søger ikke længere selv efter opdateringer. Tryk på Søg efter opdatering i Indstillinger eller i menuen ved uret, så hentes og installeres den nye version med det samme.
+
 ## 0.12.0
 - Automatisk opdatering fra GitHub.
 - Uventede fejl ved udskiftning af programfilen ruller tilbage til den gamle version.

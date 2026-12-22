@@ -24,7 +24,6 @@
       <TextBox x:Name="Share" AutomationProperties.Name="Fælles mappe"/>
     </DockPanel>
     <CheckBox x:Name="Auto" Margin="0,18,0,0" Content="Start sammen med Windows"/>
-    <CheckBox x:Name="AutoUpdate" Margin="0,14,0,0" Content="Hent nye versioner automatisk"/>
     <CheckBox x:Name="Secrets" Margin="0,14,0,0">
       <TextBlock TextWrapping="Wrap">Husk adgangskoder, CPR- og kortnumre i 5 minutter. De vises skjult og skrives ikke til disken. Slå fra for aldrig at registrere dem.</TextBlock>
     </CheckBox>
