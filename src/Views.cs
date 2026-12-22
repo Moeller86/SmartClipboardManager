@@ -611,6 +611,7 @@ namespace SmartClipboard
             Win.Get<Button>("NewCmd").Content = WithKey("Ny kommando", "Ctrl K"); Win.Get<Button>("NoteNew").Content = WithKey("Ny note", "Ctrl N");
             Win.Get<Button>("NewCmd").Click += delegate { NewItem(CmdRef.Ps); };
             Win.Get<Button>("NewFav").Click += delegate { NewItem(null); };
+            Win.Get<Button>("NewCode").Content = WithKey("Ny kode", "Ctrl G"); Win.Get<Button>("NewCode").Click += delegate { NewCode(); };
             Win.Get<Button>("NoteNew").Click += delegate { notes.New(); };
             flash.Tick += delegate { flash.Stop(); if (Win.IsVisible && !editor.Active) Refresh(false); };
             Win.Deactivated += delegate { if (!AnyMenu) Hide(); };
@@ -657,6 +658,13 @@ namespace SmartClipboard
         }
         void NewItem(string shell) { Dialog(() => EditItem(null, shell, null, Showing == Filter.Shared && App.Shared.Configured)); }
 
+        void NewCode()
+        {
+            string code = null;
+            Dialog(() => { code = CodeDialog.Ask(App, null, "Indsæt", true); return false; });
+            if (code != null) UseText(code, true);
+        }
+
         enum Side { Clip, Customer, Note }
         void Show(Side side, bool any)
         {
@@ -670,7 +678,7 @@ namespace SmartClipboard
             Win.Get<RowDefinition>("EditRow").Height = c ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
             Win.Get<RowDefinition>("BodyRow").Height = c ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
             if (!c) { Win.Get<TextBlock>("CustNoteHint").Show(false); Win.Get<CheckBox>("CustNoteWord").Show(false); }
-            Win.Get<Button>("NewCmd").Show(side == Side.Clip); Win.Get<Button>("NewFav").Show(side == Side.Clip);
+            Win.Get<Button>("NewCmd").Show(side == Side.Clip); Win.Get<Button>("NewFav").Show(side == Side.Clip); Win.Get<Button>("NewCode").Show(side == Side.Clip);
             Win.Get<Button>("CustNew").Show(c); Win.Get<Button>("NoteNew").Show(side == Side.Note);
         }
 
@@ -823,6 +831,7 @@ namespace SmartClipboard
             else if (key == Key.S && mods == ModifierKeys.Control) { if (it != null) Dialog(() => ToShared(it)); }
             else if (key == Key.B && mods == ModifierKeys.Control) AddPicture();
             else if (key == Key.K && mods == ModifierKeys.Control) NewItem(CmdRef.Ps);
+            else if (key == Key.G && mods == ModifierKeys.Control) NewCode();
             else if (key == Key.N && mods == ModifierKeys.Control) { if (notes.Active) notes.New(); else notes.Tab.IsChecked = true; }
             else if (key == Key.D && mods == ModifierKeys.Control) { if (it != null) ToCustomer(it); }
             else if (key == Key.T && mods == ModifierKeys.Control) { if (it != null) TypeOut(it); }
@@ -1270,6 +1279,7 @@ namespace SmartClipboard
             pause.Click += delegate { App.SetPaused(!App.Paused); };
             Win.Get<Button>("NewFav").Click += delegate { EditItem(null, null, Win, Showing == Filter.Shared && App.Shared.Configured); };
             Win.Get<Button>("NewCmd").Click += delegate { EditItem(null, CmdRef.Ps, Win, Showing == Filter.Shared && App.Shared.Configured); };
+            Win.Get<Button>("NewCode").Click += delegate { CodeDialog.Ask(App, Win, null, true); };
             Win.Get<Button>("Options").Click += delegate { App.OpenSettings(); };
             Win.Get<Button>("Clear").Click += delegate
             {
@@ -1280,6 +1290,7 @@ namespace SmartClipboard
             {
                 if (customers.Active && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox && !((TextBox)Keyboard.FocusedElement).IsReadOnly)) { customers.Paste(); e.Handled = true; return; }
                 if (notes.Active && e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { notes.New(); e.Handled = true; return; }
+                if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control) { CodeDialog.Ask(App, Win, null, true); e.Handled = true; return; }
                 if (customers.Active || notes.Active) return; // her kopieres kun markeret tekst
                 if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToCustomer(Selected); e.Handled = true; return; }
                 if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToShared(Selected); e.Handled = true; return; }

@@ -15,6 +15,7 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Ctrl + C | Kopierer uden at indsætte. Er der markeret tekst i et felt, kopieres kun den |
 | Ctrl + B | Lægger billedet på udklipsholderen til en kunde |
 | Ctrl + K | Ny kommando |
+| Ctrl + G | Ny kode, der er nem at sige (se nedenfor) |
 | Ctrl + N | Går til Noter. Er du der allerede, oprettes en ny note |
 | Alt + K | Kører en PowerShell- eller CMD-kommando (se nedenfor) |
 | Ctrl + S | Gemmer linjen til Fælles |
@@ -114,6 +115,15 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 - I popuppen vises den valgte note i fuld længde til højre. Klik i den, eller tryk **Ctrl + E**, for at rette. Esc går tilbage til søgningen. Enter indsætter noten, og **Ctrl + O** åbner den i hovedvinduet.
 - **Noter om en kunde** skrives øverst på kunden i hovedvinduet eller med **Ctrl + E** på kunden i popuppen. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
 - Noter gemmes krypteret og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
+
+## Ny kode
+**Ny kode** (Ctrl + G) laver en adgangskode af almindelige danske ord, fx `Kaffehundregn47!!`.
+
+- Koden har et stort bogstav, små bogstaver, 2-3 tal og to ens tegn og er på mindst 12 tegn. Under den står, hvordan den siges i telefonen.
+- Ordene er uden æ, ø og å, så de også kan tastes på et fremmed tastatur. Tegnene kan ligge et andet sted.
+- Vælg 2, 3 eller 4 ord. To ord er kun til midlertidige koder. Ordene trækkes med Windows' sikre tilfældighedsgenerator.
+- Kopieres koden, holdes den ude af historikken, Win + V og skyen. Den gemmes kun, hvis du vælger **Læg til kunde**.
+- Findes også som **Lav en kode...**, når du opretter en oplysning på en kunde.
 
 ## Vis på mobil
 **Vis på mobil** (Alt + Q) viser linjen som en QR-kode. Peg mobilens kamera på den: links kan åbnes, og tekst kan kopieres.

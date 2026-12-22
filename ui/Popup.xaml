@@ -39,6 +39,7 @@
           <WrapPanel DockPanel.Dock="Bottom" Margin="14,4,8,4">
             <Button x:Name="NewCmd" Focusable="False"/>
             <Button x:Name="NewFav" Style="{StaticResource Quiet}" Content="Ny favorit" Focusable="False"/>
+            <Button x:Name="NewCode" Style="{StaticResource Quiet}" Focusable="False"/>
             <Button x:Name="CustNew" Content="Ny kunde" Focusable="False" Visibility="Collapsed"/>
             <Button x:Name="NoteNew" Focusable="False" Visibility="Collapsed"/>
           </WrapPanel>

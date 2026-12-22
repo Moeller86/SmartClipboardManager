@@ -26,6 +26,7 @@
       <WrapPanel x:Name="ClipButtons" DockPanel.Dock="Bottom" Margin="0,10,0,-6">
         <Button x:Name="NewCmd" Content="Ny kommando"/>
         <Button x:Name="NewFav" Style="{StaticResource Quiet}" Content="Ny favorit"/>
+        <Button x:Name="NewCode" Style="{StaticResource Quiet}" Content="Ny kode" ToolTip="Lav en adgangskode, der er nem at sige (Ctrl + G)"/>
         <Button x:Name="Clear" Style="{StaticResource Quiet}" Content="Ryd historik"/>
       </WrapPanel>
       <Grid>

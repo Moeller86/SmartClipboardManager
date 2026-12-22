@@ -30,7 +30,10 @@
         <TextBox x:Name="Label" AutomationProperties.Name="Hvad er det?"/>
         <WrapPanel x:Name="LabelIdeas" Margin="0,7,0,-5"/>
       </StackPanel>
-      <TextBlock x:Name="ValueTitle" Grid.Row="3" Text="Værdi" FontSize="13" Margin="0,13,0,5"/>
+      <DockPanel Grid.Row="3" Margin="0,13,0,5">
+        <Button x:Name="MakeCode" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Lav en kode..." FontSize="12" Padding="8,3" Margin="0"/>
+        <TextBlock x:Name="ValueTitle" Text="Værdi" FontSize="13" VerticalAlignment="Bottom"/>
+      </DockPanel>
       <TextBox x:Name="Value" Grid.Row="4" MinHeight="40" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="13" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Værdi"/>
       <Border x:Name="PreviewBox" Grid.Row="4" Style="{StaticResource Card}" Padding="8" Visibility="Collapsed"><Image x:Name="Preview" Stretch="Uniform" StretchDirection="DownOnly"/></Border>
       <Border x:Name="Masked" Grid.Row="4" Style="{StaticResource Card}" Background="{StaticResource Panel}" MinHeight="40" Padding="12,5,6,5">

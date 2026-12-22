@@ -1,5 +1,9 @@
 # Ændringer
 
+## 0.25.0
+- Ny kode (Ctrl + G) laver adgangskoder af almindelige danske ord, som er nemme at sige og taste.
+- Koden kan indsættes, kopieres eller lægges til en kunde. Den kommer ikke i historikken.
+
 ## 0.24.0
 - Noter har fået et felt til overskriften og en Gem-knap (Ctrl + S).
 - Fanen Kunder hedder nu Kundenoter.

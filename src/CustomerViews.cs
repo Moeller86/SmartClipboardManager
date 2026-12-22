@@ -408,6 +408,15 @@ namespace SmartClipboard
             value.TextChanged += delegate { if (source == null) kind = Detector.Detect(value.Text); chips(); check(); };
             hidden.Click += delegate { touched = true; };
             hidden.Checked += delegate { check(); }; hidden.Unchecked += delegate { check(); };
+            w.Get<Button>("MakeCode").Show(!isPicture && source == null);
+            w.Get<Button>("MakeCode").Click += delegate
+            {
+                string made = CodeDialog.Ask(app, w, "Brug koden", false);
+                if (made == null) return;
+                value.Text = made; reveal = true; hidden.IsChecked = true; touched = true;
+                if (label.Text.Trim() == "") label.Text = "Adgangskode";
+                check();
+            };
             w.Get<Button>("Reveal").Click += delegate { reveal = true; check(); value.Focus(); };
             chips(); check();
             CustomerPicker.Attach(app, w, cust, w.Get<Button>("CustOpen"));
