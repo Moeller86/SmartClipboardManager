@@ -29,6 +29,8 @@ namespace SmartClipboard
         [DataMember] public DateTime Started = DateTime.UtcNow;
         [DataMember] public DateTime Used = DateTime.UtcNow;
         [DataMember] public DateTime? Done;
+        [DataMember] public string Note;         // fri tekst til en selv; null i mapper fra før 0.15
+        [DataMember] public bool NoteToWord;
 
         public IEnumerable<IGrouping<string, Fact>> Topics
         {
@@ -67,7 +69,7 @@ namespace SmartClipboard
         {
             const StringComparison C = StringComparison.CurrentCultureIgnoreCase;
             var words = (q ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            return All.Where(c => words.All(w => c.Name.IndexOf(w, C) >= 0 ||
+            return All.Where(c => words.All(w => c.Name.IndexOf(w, C) >= 0 || (c.Note ?? "").IndexOf(w, C) >= 0 ||
                 c.Facts.Any(f => f.Topic.IndexOf(w, C) >= 0 || f.Label.IndexOf(w, C) >= 0 || !f.Hidden && f.Value.IndexOf(w, C) >= 0))).ToList();
         }
 
@@ -93,7 +95,24 @@ namespace SmartClipboard
             var words = Words(q);
             return InOrder(c).Where(f => words.All(w => Has(f, w))).ToList();
         }
-        static IEnumerable<Fact> InOrder(Customer c) { return c.Topics.SelectMany(g => g); }
+        /// <summary>Alle oplysninger, med noten først.</summary>
+        static IEnumerable<Fact> InOrder(Customer c)
+        {
+            var facts = c.Topics.SelectMany(g => g);
+            return string.IsNullOrWhiteSpace(c.Note) ? facts : new[] { new Fact { Topic = "", Label = "Note", Value = c.Note.Trim(), Added = c.Used } }.Concat(facts);
+        }
+
+        bool dirty;
+        /// <summary>En note er rettet og skal gemmes med Flush.</summary>
+        public event Action Pending;
+        public void SetNote(Customer c, string text, bool toWord)
+        {
+            if ((c.Note ?? "") == text && c.NoteToWord == toWord) return;
+            c.Note = text; c.NoteToWord = toWord; dirty = true;
+            var p = Pending; if (p != null) p();
+        }
+        public void Flush() { if (dirty) Write(); }
+        void Write() { Store.WriteAtomic(file, Store.Encrypt(all)); dirty = false; }
 
         public Customer Get(string name)
         {
@@ -162,7 +181,7 @@ namespace SmartClipboard
 
         void Save()
         {
-            Store.WriteAtomic(file, Store.Encrypt(all));
+            Write();
             var e = Changed; if (e != null) e();
         }
 
@@ -201,6 +220,11 @@ namespace SmartClipboard
                 if (sb.Length > 0) sb.AppendLine();
                 sb.AppendLine(g.Key == "" ? "Andet" : g.Key);
                 foreach (var f in g) sb.AppendLine(f.Image != null ? "[Billede: " + f.Label + "]" : f.Label + ":\t" + f.Value);
+            }
+            if (c.NoteToWord && !string.IsNullOrWhiteSpace(c.Note))
+            {
+                if (sb.Length > 0) sb.AppendLine();
+                sb.AppendLine("Noter").AppendLine(c.Note.Trim());
             }
             return sb.ToString().TrimEnd();
         }

@@ -213,6 +213,11 @@ namespace SmartClipboard
                     s.Append(@"}\par\pard\plain\sa120\i\cf2\f0\fs20 "); Text(s, f.Label); s.Append(@"\par").Append('\n');
                 }
             }
+            if (c.NoteToWord && !string.IsNullOrWhiteSpace(c.Note))
+            {
+                s.Append(@"\pard\plain\s2\sb240\sa80\keepn\outlinelevel1\b\f0\fs28 Noter\par").Append('\n');
+                s.Append(@"\pard\plain\sa80\f0\fs22 "); Text(s, c.Note.Trim()); s.Append(@"\par").Append('\n');
+            }
             s.Append(@"\pard\plain\f0\fs22\par}");
             return Encoding.ASCII.GetBytes(s.ToString() + "\0");
         }

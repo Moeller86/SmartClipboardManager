@@ -244,6 +244,7 @@ namespace SmartClipboard
             MenuAdd(it.Favorite ? "Fjern favorit" : "Gør til favorit", Shortcut("Alt+F", ""), () => Star(it));
             if (it.Kind != Kind.Secret && App.Shared.Configured) MenuAdd("Del med kolleger...", "", () => EditItem(it, null, DialogOwner, true));
             MenuAdd("Læg til kunde...", "Ctrl+D", () => ToCustomer(it));
+            if (it.Kind != Kind.Secret) MenuAdd("Gem som note", "", () => { App.Notes.Add(it.Text); ShowResult("Gemt under Noter."); });
             AddTools(it, "Slet");
         }
 
@@ -414,6 +415,7 @@ namespace SmartClipboard
         readonly StackPanel footer;
         readonly Border area;
         readonly PopupCustomers customers;
+        readonly PopupNotes notes;
 
         public PopupView(App app) : base(app, "Popup.xaml")
         {
@@ -424,7 +426,7 @@ namespace SmartClipboard
             add.Children.Add(Look.Key("Ctrl B"));
             Win.Get<Button>("PictureAdd").Content = add;
             Win.Get<Button>("PictureAdd").Click += delegate { AddPicture(); };
-            customers = new PopupCustomers(this, app);
+            customers = new PopupCustomers(this, app); notes = new PopupNotes(this, app);
             Win.Deactivated += delegate { if (!Menu.IsOpen && !customers.Menu.IsOpen) Hide(); };
             customers.Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
             Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
@@ -515,7 +517,9 @@ namespace SmartClipboard
 
         protected override void OnSelected(ClipItem it)
         {
-            if (customers.Showing(it == null)) return;
+            bool cust = customers.Showing(), note = notes.Showing();
+            List.Show(!cust && !note); Win.Get<WrapPanel>("Actions").Show(!cust && !note);
+            if (cust || note) return;
             area.Show(it != null && it.Kind != Kind.Secret);
             if (App.Paused) Look.KeyHints(footer, "Pause", "Nye kopieringer gemmes ikke. Fortsæt fra ikonet ved uret.");
             else if (it == null) Look.KeyHints(footer, "Esc", "Luk", "Tab", "Skift visning");
@@ -558,9 +562,9 @@ namespace SmartClipboard
         {
             var mods = Keyboard.Modifiers;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            var it = customers.Active ? null : Selected;
+            var it = customers.Active || notes.Active ? null : Selected;
             if (Menu.IsOpen || customers.Menu.IsOpen) return;
-            if (customers.Active && customers.OnKey(key, mods, TextSelected)) { e.Handled = true; return; }
+            if (customers.Active && customers.OnKey(key, mods, TextSelected) || notes.Active && notes.OnKey(key, mods, TextSelected)) { e.Handled = true; return; }
             if (key == Key.C && mods == ModifierKeys.Control && (TextSelected || it == null)) return;
             e.Handled = true;
             if (key == Key.Escape) Hide();
@@ -568,20 +572,111 @@ namespace SmartClipboard
             else if (key == Key.Up) Move(-1);
             else if (key == Key.PageDown) Move(8);
             else if (key == Key.PageUp) Move(-8);
-            else if (key == Key.Tab) (Showing == Filter.All && !customers.Active ? TabFav : Showing == Filter.Favorites ? TabCmd : customers.Active ? TabAll : Showing == Filter.Commands && App.Shared.Configured ? TabShared : customers.Tab).IsChecked = true;
+            else if (key == Key.Tab) (notes.Active ? TabAll : customers.Active ? notes.Tab : Showing == Filter.All ? TabFav : Showing == Filter.Favorites ? TabCmd : Showing == Filter.Commands && App.Shared.Configured ? TabShared : customers.Tab).IsChecked = true;
             else if ((key == Key.Enter || key == Key.C) && it != null && mods == ModifierKeys.Control) Use(it, false);
             else if (key == Key.Enter && it != null) Use(it, true);
             else if (key == Key.B && mods == ModifierKeys.Control) AddPicture();
+            else if (key == Key.N && mods == ModifierKeys.Control) notes.Tab.IsChecked = true;
             else if (key == Key.D && mods == ModifierKeys.Control) { if (it != null) ToCustomer(it); }
             else if (key == Key.T && mods == ModifierKeys.Control) { if (it != null) TypeOut(it); }
             else if (key == Key.Delete && mods == ModifierKeys.Shift) { if (it != null) Delete(it); }
             else if (mods == ModifierKeys.Alt && key == Key.F) { if (it != null) Star(it); }
-            else if (mods == ModifierKeys.Alt && key >= Key.A && key <= Key.Z && !customers.Active)
+            else if (mods == ModifierKeys.Alt && key >= Key.A && key <= Key.Z && !customers.Active && !notes.Active)
             {
                 var a = ByKey((char)('A' + (key - Key.A)));
                 if (a != null) await Run(a);
             }
             else e.Handled = false;
+        }
+
+        // ---------- Fanen Noter ----------
+
+        /// <summary>Hurtige noter: skriv i søgefeltet, og tryk Enter for at gemme. Enter på en note indsætter den.</summary>
+        sealed class PopupNotes
+        {
+            readonly PopupView view;
+            readonly App app;
+            readonly ListBox list;
+            string last;
+            public readonly RadioButton Tab;
+
+            public PopupNotes(PopupView view, App app)
+            {
+                this.view = view; this.app = app;
+                list = view.Win.Get<ListBox>("NoteList"); Tab = view.Win.Get<RadioButton>("TabNote");
+                Tab.Checked += delegate { last = null; view.Refresh(true); };
+                list.SelectionChanged += delegate { ShowSelected(); };
+                list.MouseDoubleClick += delegate { Enter(Selected); };
+            }
+
+            public bool Active { get { return Tab.IsChecked == true; } }
+            NoteRow Selected { get { return list.SelectedItem as NoteRow; } }
+
+            public bool Showing()
+            {
+                list.Show(Active);
+                view.Win.Get<TextBlock>("Hint").Text = Active ? "Søg eller skriv note" : "Søg";
+                if (Active) Fill();
+                return Active;
+            }
+
+            void Fill()
+            {
+                string q = view.Query.Text.Trim();
+                int keep = q == last ? list.SelectedIndex : 0;
+                last = q;
+                var rows = app.Notes.Search(q).Where(n => !n.Empty).Select(n => new NoteRow(n)).ToList();
+                if (q != "") rows.Add(NoteRow.New(q));
+                list.ItemsSource = rows;
+                list.SelectedIndex = rows.Count == 0 ? -1 : Math.Max(0, Math.Min(rows.Count - 1, keep));
+                if (rows.Count > 0) list.ScrollIntoView(list.SelectedItem);
+                view.Win.Get<StackPanel>("EmptyBox").Show(rows.Count == 0);
+                view.Win.Get<TextBlock>("Empty").Text = "Skriv en note øverst, og tryk Enter for at gemme den.";
+                ShowSelected();
+            }
+
+            void ShowSelected()
+            {
+                if (!Active) return;
+                var r = Selected;
+                view.Result.Show(false);
+                bool more = r != null && r.Item != null && r.Item.Second != null;
+                view.Note.Text = more ? r.Item.Text.Trim() : "";
+                view.Note.Show(more); view.area.Show(more);
+                if (r == null) Look.KeyHints(view.footer, "Esc", "Luk", "Tab", "Skift visning");
+                else if (r.Item == null) Look.KeyHints(view.footer, "Enter", "Gem note", "Esc", "Luk", "Tab", "Skift visning");
+                else Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl E", "Ret", "Ctrl Enter", "Gem ny note", "Tab", "Skift visning");
+            }
+
+            void Enter(NoteRow r)
+            {
+                if (r == null) return;
+                if (r.Item == null) Save(); else view.UseText(r.Item.Text, false);
+            }
+            void Save()
+            {
+                string q = view.Query.Text.Trim();
+                if (q == "") return;
+                app.Notes.Add(q);
+                view.Query.Text = ""; // viser listen igen med den nye note øverst
+            }
+
+            public bool OnKey(Key key, ModifierKeys mods, bool textSelected)
+            {
+                var r = Selected;
+                if (key == Key.Down || key == Key.Up || key == Key.PageDown || key == Key.PageUp)
+                {
+                    if (r == null) return true;
+                    list.SelectedIndex = Math.Max(0, Math.Min(list.Items.Count - 1, list.SelectedIndex + (key == Key.Down ? 1 : key == Key.Up ? -1 : key == Key.PageDown ? 8 : -8)));
+                    list.ScrollIntoView(list.SelectedItem);
+                }
+                else if (key == Key.Enter) { if (mods == ModifierKeys.Control) Save(); else Enter(r); }
+                else if (key == Key.C && mods == ModifierKeys.Control && r != null && r.Item != null && !textSelected) { app.Copy(r.Item.Text, false); view.Hide(); Native.SetForegroundWindow(view.target); }
+                // Åbn først, og skjul bagefter. Ellers giver Windows fokus til et andet program.
+                else if (key == Key.E && mods == ModifierKeys.Control) { if (r != null && r.Item != null) { app.OpenNote(r.Item); view.Hide(); } }
+                else return false;
+                return true;
+            }
         }
 
         // ---------- Fanen Kunder ----------
@@ -624,12 +719,10 @@ namespace SmartClipboard
                 return d == null ? null : ((ListBoxItem)d).DataContext as CustomerRow;
             }
 
-            /// <summary>Skifter mellem historikkens liste og kundernes. Sand, hvis Kunder vises.</summary>
-            public bool Showing(bool historyEmpty)
+            /// <summary>Viser eller skjuler kundernes liste. Sand, hvis den vises.</summary>
+            public bool Showing()
             {
                 view.Win.Get<DockPanel>("CustArea").Show(Active);
-                view.List.Show(!Active);
-                view.Win.Get<WrapPanel>("Actions").Show(!Active);
                 if (Active) Fill(); else picture.Show(false);
                 return Active;
             }
@@ -759,6 +852,8 @@ namespace SmartClipboard
         readonly Button copy, fav, edit, del, pause;
         readonly Grid detail;
         readonly CustomerPanel customers;
+        readonly NotePanel notes;
+        readonly RadioButton tabNote;
         readonly DispatcherTimer note = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
 
         public MainView(App app) : base(app, "Main.xaml")
@@ -797,8 +892,9 @@ namespace SmartClipboard
             };
             Win.PreviewKeyDown += (s, e) =>
             {
-                if (customers.Active && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !Query.IsKeyboardFocused) { customers.Paste(); e.Handled = true; return; }
-                if (customers.Active) return; // her kopieres kun markeret tekst
+                if (customers.Active && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox && !((TextBox)Keyboard.FocusedElement).IsReadOnly)) { customers.Paste(); e.Handled = true; return; }
+                if (notes.Active && e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { notes.New(); e.Handled = true; return; }
+                if (customers.Active || notes.Active) return; // her kopieres kun markeret tekst
                 if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToCustomer(Selected); e.Handled = true; return; }
                 if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) { TypeSelected(); e.Handled = true; return; }
                 if (e.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control || TextSelected || Selected == null) return;
@@ -818,21 +914,25 @@ namespace SmartClipboard
                     e.Handled = true;
                 }
             };
-            Win.Closing += (s, e) => { if (App.Exiting) return; e.Cancel = true; Win.Hide(); App.HintTray(); };
+            Win.Closing += (s, e) => { if (App.Exiting) return; e.Cancel = true; notes.Leave(); Win.Hide(); App.HintTray(); };
             App.Shared.Changed += delegate { if (!note.IsEnabled) ShowStatus(); };
             TabShared.Checked += delegate { App.Shared.Scan(); ShowStatus(); }; TabShared.Unchecked += delegate { ShowStatus(); };
             customers = new CustomerPanel(App, Win, Flash);
-            var tabCust = Win.Get<RadioButton>("TabCust"); var hint = Win.Get<TextBlock>("Hint");
+            notes = new NotePanel(App, Win, Flash);
+            var tabCust = Win.Get<RadioButton>("TabCust"); tabNote = Win.Get<RadioButton>("TabNote"); var hint = Win.Get<TextBlock>("Hint");
             string normalHint = hint.Text;
             Action swap = () =>
             {
-                bool c = tabCust.IsChecked == true;
-                foreach (string n in new[] { "ClipSide", "ClipButtons", "ClipDetail" }) Win.Get<FrameworkElement>(n).Show(!c);
-                foreach (string n in new[] { "CustSide", "CustButtons", "CustDetailBox" }) Win.Get<FrameworkElement>(n).Show(c);
-                hint.Text = c ? "Søg kunde eller oplysning" : normalHint;
+                bool c = tabCust.IsChecked == true, n = tabNote.IsChecked == true;
+                foreach (string x in new[] { "ClipSide", "ClipButtons", "ClipDetail" }) Win.Get<FrameworkElement>(x).Show(!c && !n);
+                foreach (string x in new[] { "CustSide", "CustButtons", "CustDetailBox" }) Win.Get<FrameworkElement>(x).Show(c);
+                foreach (string x in new[] { "NoteSide", "NoteButtons", "NoteDetailBox" }) Win.Get<FrameworkElement>(x).Show(n);
+                hint.Text = c ? "Søg kunde eller oplysning" : n ? "Søg i noter" : normalHint;
                 if (c) customers.Refresh(null);
+                if (n) notes.Refresh(null);
             };
             tabCust.Checked += delegate { swap(); }; tabCust.Unchecked += delegate { swap(); };
+            tabNote.Checked += delegate { swap(); }; tabNote.Unchecked += delegate { notes.Leave(); swap(); };
             note.Tick += delegate { note.Stop(); ShowStatus(); };
         }
 
@@ -843,6 +943,15 @@ namespace SmartClipboard
             Win.Show();
             if (Win.WindowState == WindowState.Minimized) Win.WindowState = WindowState.Normal;
             Win.Activate();
+        }
+
+        /// <summary>Åbner Noter med den valgte note klar til at skrive i.</summary>
+        public void OpenNote(Note n)
+        {
+            Open();
+            Query.Text = ""; tabNote.IsChecked = true;
+            notes.Refresh(n);
+            Win.Get<TextBox>("NoteText").Focus();
         }
 
         public void ShowStatus()

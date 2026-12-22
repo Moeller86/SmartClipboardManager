@@ -14,13 +14,14 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Enter | Indsætter i det program, du kom fra |
 | Ctrl + C | Kopierer uden at indsætte. Er der markeret tekst i et felt, kopieres kun den |
 | Ctrl + B | Lægger billedet på udklipsholderen til en kunde |
+| Ctrl + N | Går til Noter |
 | Ctrl + D | Lægger linjen til en kunde (se nedenfor) |
 | Ctrl + T | Skriver teksten som tastetryk (se nedenfor) |
 | Højreklik | Alle valg for rækken: indsæt, kopiér, gem med navn og beskrivelse, handlinger og slet |
 | Alt + bogstav | Kører handlingen, der står på knappen |
 | Alt + F | Favorit til/fra |
 | Shift + Delete | Sletter |
-| Tab | Skifter mellem historik, favoritter, kommandoer og fælles |
+| Tab | Skifter mellem historik, favoritter, kommandoer, fælles, kunder og noter |
 
 ## Opdatering
 Programmet søger kun efter en ny version, når du selv beder om det: **Søg efter opdatering** i Indstillinger eller i menuen ved uret. Findes der en, hentes den, og programmet genstarter i den nye version med det samme. Ændringer i Indstillinger, der ikke er gemt, går tabt ved genstarten.
@@ -86,6 +87,13 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 - Mapper udløber ikke, før de er markeret som dokumenteret. Efter en uge viser listen, at de venter.
 - Mapperne ligger kun på denne pc. De er til midlertidig brug og ikke en backup.
 
+## Noter
+- **Generelle noter** ligger på fanen **Noter**. Første linje bliver overskriften, og teksten gemmes, mens du skriver.
+- **Hurtig note:** åbn popuppen, tryk **Ctrl + N**, skriv noten, og tryk Enter. **Ctrl + Enter** gemmer en ny, også når søgningen rammer en eksisterende note.
+- I popuppen indsætter Enter den valgte note, og **Ctrl + E** åbner den til rettelse.
+- **Noter om en kunde** skrives øverst på kunden i hovedvinduet. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
+- Noter gemmes krypteret på denne pc og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
+
 ## Skriv som tastetryk
 Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM og login-billeder.
 
@@ -117,6 +125,7 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - `src\Actions.cs` handlinger
 - `src\CmdRef.cs` genkendelse, forklaring og onlineopslag af kommandoer
 - `src\Customers.cs`, `src\CustomerViews.cs` kundemapper
+- `src\Notes.cs` noter
 - `src\Pictures.cs` billeder og Word-formatet
 - `src\Shared.cs` den fælles mappe
 - `src\Fields.cs` felter i gemte tekster

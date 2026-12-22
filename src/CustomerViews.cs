@@ -60,6 +60,9 @@ namespace SmartClipboard
         readonly FrameworkElement detail, emptyBox;
         readonly Button done, copy;
         readonly Action<string> flash;
+        readonly TextBox note;
+        readonly CheckBox noteWord;
+        bool loadingNote;
         readonly HashSet<Fact> shown = new HashSet<Fact>(); // skjulte værdier, der er vist lige nu
 
         public CustomerPanel(App app, Window win, Action<string> flash)
@@ -70,6 +73,16 @@ namespace SmartClipboard
             detail = win.Get<FrameworkElement>("CustDetail"); emptyBox = win.Get<FrameworkElement>("CustEmptyBox");
             done = win.Get<Button>("CustDone"); copy = win.Get<Button>("CustCopy");
             list.SelectionChanged += delegate { if (list.SelectedItem != null) { shown.Clear(); ShowDetail(); } };
+            note = win.Get<TextBox>("CustNote"); noteWord = win.Get<CheckBox>("CustNoteWord");
+            Action keep = () =>
+            {
+                win.Get<TextBlock>("CustNoteHint").Show(note.Text == ""); noteWord.Show(note.Text != "");
+                if (loadingNote || Current == null) return;
+                app.Customers.SetNote(Current, note.Text, noteWord.IsChecked == true);
+                copy.IsEnabled = CanCopy(Current);
+            };
+            note.TextChanged += delegate { keep(); };
+            noteWord.Checked += delegate { keep(); }; noteWord.Unchecked += delegate { keep(); };
             query.TextChanged += delegate { if (Active) Refresh(null); };
             app.Customers.Changed += delegate { if (Active) Refresh(null); };
             win.Get<Button>("CustNew").Click += delegate { Add(null, null); };
@@ -124,10 +137,19 @@ namespace SmartClipboard
             detail.Visibility = c == null ? Visibility.Hidden : Visibility.Visible;
             body.Children.Clear();
             if (c == null) return;
+            if (note.Tag != c || note.Text != (c.Note ?? ""))
+            {
+                loadingNote = true;
+                bool other = note.Tag != c;
+                note.Tag = c; note.Text = c.Note ?? "";
+                if (other) { note.IsUndoEnabled = false; note.IsUndoEnabled = true; } // Ctrl+Z må ikke hente en anden kundes note
+                loadingNote = false;
+            }
+            loadingNote = true; noteWord.IsChecked = c.NoteToWord; loadingNote = false;
             heading.Text = c.Name;
             meta.Text = StatusOf(c) + ". Startet " + c.Started.ToLocalTime().ToString("d. MMMM", new CultureInfo("da-DK")) + ".";
             done.Content = c.Done.HasValue ? "Åbn igen" : "Færdig";
-            copy.IsEnabled = c.Facts.Count > 0;
+            copy.IsEnabled = CanCopy(c);
             foreach (var g in c.Topics)
             {
                 body.Children.Add(new TextBlock { Text = g.Key == "" ? "Andet" : g.Key, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 7) });
@@ -136,6 +158,7 @@ namespace SmartClipboard
                 body.Children.Add(new Border { Style = Res<Style>("Card"), Child = rows });
             }
         }
+        static bool CanCopy(Customer c) { return c.Facts.Count > 0 || c.NoteToWord && !string.IsNullOrWhiteSpace(c.Note); }
         static T Res<T>(string key) { return (T)Application.Current.Resources[key]; }
 
         Border FactRow(Customer c, Fact f, bool line)

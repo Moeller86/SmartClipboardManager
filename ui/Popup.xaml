@@ -13,7 +13,8 @@
           <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Content="Favoritter" Focusable="False"/>
           <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Content="Kommandoer" Focusable="False"/>
           <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Content="Fælles" Focusable="False"/>
-          <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Content="Kunder" Margin="0" Focusable="False"/>
+          <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Content="Kunder" Focusable="False"/>
+          <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Content="Noter" Margin="0" Focusable="False"/>
         </StackPanel>
       </Grid></Border>
       <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,9">
@@ -41,6 +42,7 @@
       </Border>
       <Grid>
         <ListBox x:Name="List" Margin="10,10,6,8" Focusable="False"/>
+        <ListBox x:Name="NoteList" Margin="10,10,6,8" Focusable="False" Visibility="Collapsed"/>
         <DockPanel x:Name="CustArea" Visibility="Collapsed">
           <DockPanel x:Name="CustCrumb" DockPanel.Dock="Top" Margin="12,8,16,0">
             <Button x:Name="CustBack" Style="{StaticResource Quiet}" Focusable="False" Content="‹ Kunder" Padding="8,4" Margin="0"/>

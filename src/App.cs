@@ -19,6 +19,7 @@ namespace SmartClipboard
 
         public Store Store { get; private set; }
         public CustomerStore Customers { get; private set; }
+        public NoteStore Notes { get; private set; }
         public SharedStore Shared { get; private set; }
         public bool Paused { get; private set; }
         public bool Exiting { get; private set; }
@@ -60,6 +61,7 @@ namespace SmartClipboard
             string data = DataFolder;
             Store = new Store(data);
             Customers = new CustomerStore(data);
+            Notes = new NoteStore(data);
             Shared = new SharedStore(data, () => Store.Cfg.SharedFolder, () => Store.Cfg.MyName);
             try { Customers.Purge(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             if (Store.Cfg.HotVk == 0) Native.DefaultHotkey(Store.Cfg);
@@ -79,8 +81,10 @@ namespace SmartClipboard
             saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             saveTimer.Tick += delegate { saveTimer.Stop(); TrySave(); };
             Store.Changed += delegate { saveTimer.Stop(); saveTimer.Start(); };
+            Customers.Pending += delegate { saveTimer.Stop(); saveTimer.Start(); };
+            Notes.Pending += delegate { saveTimer.Stop(); saveTimer.Start(); };
             minuteTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-            minuteTimer.Tick += delegate { Store.PurgeAndNotify(); try { Customers.Purge(); } catch (IOException) { } };
+            minuteTimer.Tick += delegate { Store.PurgeAndNotify(); try { Customers.Purge(); } catch (IOException) { } TrySave(); };
             minuteTimer.Start();
 
             // En uventet fejl må ikke lukke programmet. Loggen indeholder kun fejlens sted, aldrig kopieret tekst.
@@ -101,6 +105,7 @@ namespace SmartClipboard
 
             if (Store.LoadProblem != null) Balloon(Store.LoadProblem, true);
             else if (Customers.LoadProblem != null) Balloon(Customers.LoadProblem, true);
+            else if (Notes.LoadProblem != null) Balloon(Notes.LoadProblem, true);
             else if (HotkeyProblem) Balloon(HotkeyText + " er optaget af et andet program. Vælg en anden i Indstillinger.", true);
             if (!hidden) main.Open();
 
@@ -126,6 +131,8 @@ namespace SmartClipboard
         // Mens der skrives, stopper Esc skrivningen i stedet for at gå til programmet.
         public void CatchEscape() { Native.RegisterHotKey(hub.Handle, EscId, Native.MOD_NOREPEAT, 0x1B); }
         public void ReleaseEscape() { Native.UnregisterHotKey(hub.Handle, EscId); }
+
+        public void OpenNote(Note n) { main.OpenNote(n); }
 
         /// <summary>Tekst og formateret tabel. Kan indeholde koder og holdes derfor ude af udklipshistorikker.</summary>
         public bool CopyRich(string text, byte[] rtf) { return Native.WriteClipboard(hub.Handle, text, true, rtf); }
@@ -264,13 +271,20 @@ namespace SmartClipboard
 
         void TrySave()
         {
-            if (!Store.Dirty) return;
-            try { Store.Save(); saveWarned = false; }
+            // Hver for sig, så en låst fil ikke forhindrer de andre i at blive gemt.
+            bool ok = TrySave("Historikken", () => { if (Store.Dirty) Store.Save(); });
+            ok &= TrySave("Kundenoten", Customers.Flush);
+            ok &= TrySave("Noterne", Notes.Flush);
+            if (ok) saveWarned = false;
+        }
+        bool TrySave(string what, Action save)
+        {
+            try { save(); return true; }
             catch (Exception ex)
             {
-                if (saveWarned) return;
+                if (!saveWarned) Balloon(what + " kunne ikke gemmes. Der prøves igen. " + ex.Message, true);
                 saveWarned = true;
-                Balloon("Historikken kunne ikke gemmes: " + ex.Message, true);
+                return false;
             }
         }
     }

@@ -27,6 +27,7 @@ namespace SmartClipboard
             { Kind.Command, G("M4,6 L10,12 L4,18 M12,18 H20") },
         };
         public static readonly Geometry Picture = G("M3,5 H21 V19 H3 Z M3,16 L8.5,11 L13,15 L16,12.5 L21,16.5 M15,9 H15.1"), Plus = G("M12,5 V19 M5,12 H19");
+        public static readonly Geometry Note = G("M5,3 H15 L20,8 V21 H5 Z M15,3 V8 H20 M9,12.5 H16 M9,16.5 H14");
         static Geometry G(string d) { var g = Geometry.Parse(d); g.Freeze(); return g; }
         public static Geometry Icon(Kind k) { return Icons[k]; }
 

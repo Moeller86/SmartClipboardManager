@@ -1,5 +1,10 @@
 # Ændringer
 
+## 0.15.0
+- Ny fane Noter til generelle noter til dig selv. I hurtigvisningen skriver du noten og trykker Enter.
+- Hver kunde har et notefelt. Noten kommer kun med til Word, hvis du slår det til.
+- Højreklik på en linje i historikken for at gemme den som note.
+
 ## 0.14.0
 - Hurtigvisningen viser billedet på udklipsholderen som miniature. Hold musen over for at se det større.
 - Ny fane Kunder i hurtigvisningen: find en kunde eller en oplysning, og indsæt den med Enter.
