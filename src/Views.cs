@@ -28,6 +28,7 @@ namespace SmartClipboard
         public Brush Tint { get; private set; }
         public string Badge { get; private set; }
         public bool Fav { get; private set; }
+        public bool CanDelete { get { return Item.Shared == null; } } // fælles ting slettes for alle og kun via højreklik
 
         public Row(ClipItem i)
         {
@@ -75,6 +76,9 @@ namespace SmartClipboard
         string shownId, offered;
         bool refreshing;
         int run;
+        DateTime crossed;
+        /// <summary>To hurtige klik på krydset må ikke tælle som et dobbeltklik på rækken.</summary>
+        protected bool JustCrossed { get { return DateTime.UtcNow - crossed < TimeSpan.FromSeconds(1); } }
 
         protected ClipView(App app, string xaml)
         {
@@ -92,6 +96,14 @@ namespace SmartClipboard
             app.Shared.Changed += delegate { if (Win.IsVisible && Showing == Filter.Shared) Refresh(false); };
             List.SelectionChanged += delegate { if (!refreshing) ShowSelected(); };
             SetupMenu();
+            // Krydset på rækken, se skabelonen Row.
+            List.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((s, e) =>
+            {
+                var b = e.OriginalSource as Button; var r = b == null ? null : b.DataContext as Row;
+                if (r == null || !r.CanDelete) return;
+                e.Handled = true; crossed = DateTime.UtcNow;
+                if (!r.Item.Kept || Confirm("Slet \"" + r.Preview + "\"? Den er gemt af dig og kan ikke hentes igen.", "Slet")) Delete(r.Item);
+            }));
             app.Store.Changed += delegate { if (Win.IsVisible) Refresh(List.SelectedIndex <= 0 && Result.Visibility != Visibility.Visible); }; // følg det nyeste, medmindre brugeren ser på noget
         }
 
@@ -267,7 +279,7 @@ namespace SmartClipboard
 
         protected void Delete(ClipItem it)
         {
-            if (it.Shared == null) { App.Store.Remove(it); return; }
+            if (it.Shared == null) { App.Store.Remove(it); if (!it.Kept) App.Forget(it.Text); return; }
             if (!Confirm("Slet \"" + it.Preview + "\" for alle kolleger? Den kan hentes igen fra papirkurven i SharePoint.", "Slet for alle")) return;
             try { App.Shared.Remove(it.Shared); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Tell("Kunne ikke slette. " + ex.Message, "Slet for alle"); }
@@ -426,6 +438,11 @@ namespace SmartClipboard
             add.Children.Add(Look.Key("Ctrl B"));
             Win.Get<Button>("PictureAdd").Content = add;
             Win.Get<Button>("PictureAdd").Click += delegate { AddPicture(); };
+            Win.Get<Button>("PictureClear").Click += delegate
+            {
+                if (App.EmptyClipboard()) { Win.Get<Image>("ClipThumb").Source = null; Win.Get<Border>("PictureBar").Show(false); }
+                else Win.Get<TextBlock>("ClipAbout").Text = "Et andet program bruger udklipsholderen. Prøv igen.";
+            };
             customers = new PopupCustomers(this, app); notes = new PopupNotes(this, app);
             Win.Deactivated += delegate { if (!Menu.IsOpen && !customers.Menu.IsOpen) Hide(); };
             customers.Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
@@ -438,7 +455,7 @@ namespace SmartClipboard
                 Query.Text += e.Text; Query.CaretIndex = Query.Text.Length; Query.Focus();
             };
             Win.PreviewKeyDown += OnKey;
-            List.MouseDoubleClick += delegate { if (Selected != null) Use(Selected, true); };
+            List.MouseDoubleClick += delegate { if (Selected != null && !JustCrossed) Use(Selected, true); };
             Win.Closing += (s, e) => { if (!App.Exiting) { e.Cancel = true; Hide(); } };
         }
 
@@ -877,7 +894,7 @@ namespace SmartClipboard
             Native.DarkFrame(Win, false);
             Win.Icon = App.WindowIcon;
             copy.Click += delegate { CopySelected(); };
-            List.MouseDoubleClick += delegate { CopySelected(); };
+            List.MouseDoubleClick += delegate { if (!JustCrossed) CopySelected(); };
             fav.Click += delegate { if (Selected != null) Star(Selected); };
             edit.Click += delegate { EditItem(Selected, null, Win); };
             del.Click += delegate { if (Selected != null) Delete(Selected); };

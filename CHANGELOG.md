@@ -1,5 +1,9 @@
 # Ændringer
 
+## 0.16.0
+- Kryds på rækken sletter en enkelt linje. Ligger teksten stadig på udklipsholderen, fjernes den også der.
+- Kryds ved miniaturen fjerner billedet fra udklipsholderen.
+
 ## 0.15.0
 - Ny fane Noter til generelle noter til dig selv. I hurtigvisningen skriver du noten og trykker Enter.
 - Hver kunde har et notefelt. Noten kommer kun med til Word, hvis du slår det til.

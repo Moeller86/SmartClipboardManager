@@ -20,7 +20,7 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Højreklik | Alle valg for rækken: indsæt, kopiér, gem med navn og beskrivelse, handlinger og slet |
 | Alt + bogstav | Kører handlingen, der står på knappen |
 | Alt + F | Favorit til/fra |
-| Shift + Delete | Sletter |
+| Shift + Delete eller krydset | Sletter linjen, også fra udklipsholderen, hvis den ligger der. Gemte ting skal bekræftes ved klik på krydset |
 | Tab | Skifter mellem historik, favoritter, kommandoer, fælles, kunder og noter |
 
 ## Opdatering
@@ -113,6 +113,12 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - Tekst der ligner adgangskoder, CPR- eller kortnumre vises skjult, holdes kun i hukommelsen og glemmes efter 5 minutter. Genkendelsen er et kvalificeret gæt og fanger ikke alle adgangskoder. Gør du sådan en tekst til favorit, gemmes den krypteret.
 - Uventede fejl noteres i `fejl.log` samme sted, uden kopieret tekst.
 - Resten slettes efter 24 timer. Favoritter og gemte kommandoer bliver.
+
+## Dine data og backup
+- Alt ligger i `%LocalAppData%\SmartClipboard` på denne pc. **Mappen kommer ikke med i OneDrive**, heller ikke hvis programfilen ligger der.
+- Data er låst til din Windows-bruger på denne pc. En kopi af mappen kan derfor ikke åbnes på en anden pc.
+- Dør disken, eller geninstalleres Windows, er historik, noter og kundemapper væk. Det, der ligger i den fælles mappe, er der stadig.
+- Læg helst programmet i en lokal mappe, så to pc'er ikke opdaterer den samme fil.
 
 ## Begrænsninger
 - Kun tekst. Billeder, filer og formatering gemmes ikke.

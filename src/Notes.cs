@@ -83,6 +83,7 @@ namespace SmartClipboard
         public string Badge { get { return null; } }
         public bool Mono { get { return false; } }
         public bool Fav { get { return false; } }
+        public bool CanDelete { get { return false; } }
         public Geometry Icon { get; private set; }
         public Brush Ink { get { return Look.Ink(Item == null ? Kind.Command : Kind.Path); } }
         public Brush Tint { get { return Look.Tint(Item == null ? Kind.Command : Kind.Path); } }

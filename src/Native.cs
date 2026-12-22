@@ -51,13 +51,14 @@ namespace SmartClipboard
         }
 
         /// <summary>Læser tekst. Returnerer null hvis der ikke er tekst, eller kilden har bedt om ikke at blive gemt.</summary>
-        public static string ReadClipboard(IntPtr owner)
+        /// <param name="any">Læs også det, der er mærket som privat. Må kun bruges til at sammenligne, ikke til at gemme.</param>
+        public static string ReadClipboard(IntPtr owner, bool any = false)
         {
             if (!Open(owner)) return null;
             try
             {
-                if (IsClipboardFormatAvailable(FmtExclude) || IsClipboardFormatAvailable(FmtIgnore)) return null;
-                if (IsClipboardFormatAvailable(FmtHistory))
+                if (!any && (IsClipboardFormatAvailable(FmtExclude) || IsClipboardFormatAvailable(FmtIgnore))) return null;
+                if (!any && IsClipboardFormatAvailable(FmtHistory))
                 {
                     IntPtr d = GetClipboardData(FmtHistory), dp = d == IntPtr.Zero ? IntPtr.Zero : GlobalLock(d);
                     if (dp != IntPtr.Zero)

@@ -21,6 +21,7 @@ namespace SmartClipboard
         public string Badge { get; private set; }
         public bool Mono { get { return false; } }
         public bool Fav { get { return false; } }
+        public bool CanDelete { get { return false; } }
         public Geometry Icon { get; private set; }
         public Brush Ink { get; private set; }
         public Brush Tint { get; private set; }

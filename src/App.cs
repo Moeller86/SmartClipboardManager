@@ -132,6 +132,14 @@ namespace SmartClipboard
         public void CatchEscape() { Native.RegisterHotKey(hub.Handle, EscId, Native.MOD_NOREPEAT, 0x1B); }
         public void ReleaseEscape() { Native.UnregisterHotKey(hub.Handle, EscId); }
 
+        /// <summary>Tømmer udklipsholderen, hvis den slettede tekst stadig ligger der. Ellers kunne den indsættes bagefter.</summary>
+        public void Forget(string text) { if (Native.ReadClipboard(hub.Handle, true) == text) EmptyClipboard(); }
+        public bool EmptyClipboard()
+        {
+            try { Clipboard.Clear(); return true; }
+            catch (System.Runtime.InteropServices.COMException) { return false; } // et andet program bruger den lige nu
+        }
+
         public void OpenNote(Note n) { main.OpenNote(n); }
 
         /// <summary>Tekst og formateret tabel. Kan indeholde koder og holdes derfor ude af udklipshistorikker.</summary>
