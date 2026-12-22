@@ -111,7 +111,7 @@ namespace SmartClipboard
             else if (HotkeyProblem) Balloon(HotkeyText + " er optaget af et andet program. Vælg en anden i Indstillinger.", true);
             if (!hidden) main.Open();
 
-            Updater.CleanUp(data);
+            Updater.CleanUp(data); Runner.CleanUp();
             Vault.Changed += delegate { StatusChanged(); };
             var first = Vault.Sync();
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--opdateret") >= 0) Balloon("Opdateret til version " + Updater.Current + ".", false);

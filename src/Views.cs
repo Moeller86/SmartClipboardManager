@@ -29,6 +29,7 @@ namespace SmartClipboard
         public string Badge { get; private set; }
         public bool Fav { get; private set; }
         public bool CanDelete { get { return Item.Shared == null; } } // fælles ting slettes for alle og kun via højreklik
+        public bool CanRun { get { return Runner.Can(Item.Kind, Item.Shell); } }
 
         public Row(ClipItem i)
         {
@@ -96,11 +97,13 @@ namespace SmartClipboard
             app.Shared.Changed += delegate { if (Win.IsVisible && Showing == Filter.Shared) Refresh(false); };
             List.SelectionChanged += delegate { if (!refreshing) ShowSelected(); };
             SetupMenu();
-            // Krydset på rækken, se skabelonen Row.
+            // Krydset og play-ikonet på rækken, se skabelonen Row.
             List.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((s, e) =>
             {
                 var b = e.OriginalSource as Button; var r = b == null ? null : b.DataContext as Row;
-                if (r == null || !r.CanDelete) return;
+                if (r == null) return;
+                if ((string)b.Tag == "run") { e.Handled = true; crossed = DateTime.UtcNow; List.SelectedItem = r; RunItem(r.Item); return; }
+                if (!r.CanDelete) return;
                 e.Handled = true; crossed = DateTime.UtcNow;
                 if (!r.Item.Kept || Confirm("Slet \"" + r.Preview + "\"? Den er gemt af dig og kan ikke hentes igen.", "Slet")) Delete(r.Item);
             }));
@@ -141,6 +144,7 @@ namespace SmartClipboard
             shownId = id;
             current = it == null ? new List<ToolAction>() : Tools.For(it.Kind, it.Text, it.Shell, App.Store.Cfg);
             if (it != null && Runner.Can(it.Kind, it.Shell)) current.Insert(0, new ToolAction { Key = 'K', Label = "Kør...", Launch = () => RunItem(it) });
+            if (it != null && it.Kind == Kind.Command) current.Add(new ToolAction { Key = 'S', Label = "Gem som fil", Launch = () => SaveFile(it) });
             actions.Children.Clear();
             foreach (var a in current) AddButton(a);
             if (it != null && offered != null) OfferNote(it, offered);
@@ -178,6 +182,15 @@ namespace SmartClipboard
             secret = it.Kind == Kind.Secret;
             if (!it.Kept || secret || Fields.In(it.Insert).Count == 0) return it.Insert;
             return Fields.Ask(it, owner, insert, out secret);
+        }
+
+        void SaveFile(ClipItem it)
+        {
+            string ext = Runner.Extension(it.Shell), n = string.Concat((string.IsNullOrEmpty(it.Title) ? "script" : it.Title).Split(Path.GetInvalidFileNameChars())).Trim();
+            var d = new Microsoft.Win32.SaveFileDialog { Title = "Gem som fil", FileName = (n == "" ? "script" : n) + ext, DefaultExt = ext, Filter = "Script|*" + ext + "|Alle filer|*.*" };
+            if ((DialogOwner != null ? d.ShowDialog(DialogOwner) : d.ShowDialog()) != true) return;
+            try { Runner.Save(d.FileName, it.Text, it.Shell); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Tell("Filen kunne ikke gemmes. " + ex.Message, "Gem som fil"); }
         }
 
         void RunItem(ClipItem it)
@@ -363,6 +376,7 @@ namespace SmartClipboard
             var fieldHint = w.Get<TextBlock>("FieldHint");
             var ideas = w.Get<WrapPanel>("Ideas"); var ideaRow = w.Get<DockPanel>("IdeaRow");
             string ideaKey = null;
+            bool tooLong = false;
             Action<string> suggest = shellNow =>
             {
                 // Følsom tekst må ikke foreslås som et synligt navn.
@@ -395,6 +409,8 @@ namespace SmartClipboard
             {
                 bool cmd = shell() != CmdRef.PlainText;
                 ok.IsEnabled = !string.IsNullOrWhiteSpace(body.Text) && body.Text.Length <= Store.MaxChars;
+                if (body.Text.Length > Store.MaxChars) { info.Text = "Teksten er for lang. Der kan gemmes op til " + Store.MaxChars.ToString("N0", new System.Globalization.CultureInfo("da-DK")) + " tegn."; info.Show(true); tooLong = true; }
+                else if (tooLong) { info.Show(false); tooLong = false; }
                 var f = Fields.In(body.Text);
                 fieldHint.Text = f.Count == 0 ? "Skriv {bruger} eller {server=srv01}, så bliver du spurgt, når du bruger teksten." : "Spørger om: " + string.Join(", ", f.Select(x => x.Name));
                 fetch.Show(cmd); fetch.IsEnabled = ok.IsEnabled;
@@ -423,6 +439,25 @@ namespace SmartClipboard
                 catch (Exception ex) { info.Text = "Opslaget mislykkedes. " + ex.Message; }
                 finally { check(); }
             };
+            w.Get<Button>("FromFile").Click += delegate
+            {
+                var d = new Microsoft.Win32.OpenFileDialog { Title = "Hent script", Filter = "Scripts og tekst|*.ps1;*.psm1;*.cmd;*.bat;*.sh;*.txt|Alle filer|*.*" };
+                if (d.ShowDialog(w) != true) return;
+                try
+                {
+                    if (new FileInfo(d.FileName).Length > Store.MaxChars * 4) { info.Text = "Filen er for stor."; info.Show(true); return; }
+                    string t = Runner.Read(d.FileName);
+                    if (t.IndexOf('\0') >= 0) { info.Text = "Det er ikke en tekstfil."; info.Show(true); return; }
+                    string ext = Path.GetExtension(d.FileName).ToLowerInvariant();
+                    chosen = true;
+                    types[ext == ".ps1" || ext == ".psm1" ? CmdRef.Ps : ext == ".cmd" || ext == ".bat" ? CmdRef.Cmd : ext == ".sh" ? CmdRef.Other : CmdRef.ShellOf(t) ?? CmdRef.PlainText].IsChecked = true;
+                    body.Text = t; info.Show(false);
+                    if (name.Text.Trim() == "") name.Text = Path.GetFileNameWithoutExtension(d.FileName);
+                    check();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { info.Text = "Filen kunne ikke læses. " + ex.Message; info.Show(true); }
+            };
+            if (body.Text.Split('\n').Length > 12) { w.Width = 860; w.Height = Math.Min(820, SystemParameters.WorkArea.Height - 40); if (owner == null) Native.PlaceAtCursor(w); }
             check();
             if (common) ok.Content = share ? "Gem til Fælles" : "Gem for alle";
             ok.Click += delegate

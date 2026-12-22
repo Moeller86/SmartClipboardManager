@@ -81,6 +81,20 @@
     </Setter>
   </Style>
 
+  <Style x:Key="Play" TargetType="Button">
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" Background="#6FDDB0" CornerRadius="7" Width="28" Height="28">
+            <Path Data="M0,0 L10,6 L0,12 Z" Fill="#06172B" Stroke="#06172B" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+          </Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#A6F0D2"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="Tab" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
     <Setter Property="FontSize" Value="13"/>
@@ -210,9 +224,12 @@
 
   <DataTemplate x:Key="Row">
     <DockPanel>
-      <Border DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="7" Background="{Binding Tint}" Margin="0,0,12,0" VerticalAlignment="Center">
+      <Grid DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center">
+      <Border Width="28" Height="28" CornerRadius="7" Background="{Binding Tint}">
         <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="{Binding Icon}" Stroke="{Binding Ink}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
       </Border>
+      <Button x:Name="play" Tag="run" Style="{StaticResource Play}" Visibility="Collapsed" ToolTip="Kør..." AutomationProperties.Name="Kør"/>
+      </Grid>
       <Grid DockPanel.Dock="Right" Width="54">
         <TextBlock x:Name="age" Text="{Binding Age}" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"/>
         <Button x:Name="cross" Style="{StaticResource Cross}" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-3,-3,-3" ToolTip="Slet" AutomationProperties.Name="Slet"/>
@@ -231,6 +248,10 @@
       <DataTrigger Binding="{Binding Badge}" Value="{x:Null}"><Setter TargetName="badge" Property="Visibility" Value="Collapsed"/></DataTrigger>
       <DataTrigger Binding="{Binding Mono}" Value="True"><Setter TargetName="txt" Property="FontFamily" Value="{StaticResource Mono}"/><Setter TargetName="txt" Property="FontSize" Value="13"/></DataTrigger>
       <DataTrigger Binding="{Binding Fav}" Value="True"><Setter TargetName="star" Property="Visibility" Value="Visible"/></DataTrigger>
+      <MultiDataTrigger>
+        <MultiDataTrigger.Conditions><Condition Binding="{Binding CanRun}" Value="True"/><Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/></MultiDataTrigger.Conditions>
+        <Setter TargetName="play" Property="Visibility" Value="Visible"/>
+      </MultiDataTrigger>
       <MultiDataTrigger>
         <MultiDataTrigger.Conditions><Condition Binding="{Binding CanDelete}" Value="True"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/></MultiDataTrigger.Conditions>
         <Setter TargetName="cross" Property="Visibility" Value="Visible"/><Setter TargetName="age" Property="Visibility" Value="Hidden"/>

@@ -72,7 +72,10 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 - Programmet advarer, hvis kommandoen fx sletter, genstarter eller henter skjult kode. Så er Enter ikke nok; du skal klikke på Kør. Advarslerne fanger ikke alt.
 - **Kør som administrator** giver den almindelige forespørgsel fra Windows.
 - Kommandoen står på kommandolinjen og kan derfor ses i logning på pc'en. Skriv ikke adgangskoder direkte i den.
-- Flere CMD-linjer køres efter hinanden. Hele scripts med labels og løkker skal gemmes som en fil.
+- Hold musen over en kommando, og klik på det grønne play-ikon, for at køre den direkte fra listen. Den vises stadig først.
+- Hele scripts køres fra en midlertidig fil i `%LocalAppData%\SmartClipboard\scripts`, som ryddes op efter et døgn. PowerShell-filer køres med RemoteSigned, medmindre virksomheden har en strammere politik.
+
+**Længere scripts:** vælg **Ny kommando** og **Hent fra fil...**, eller sæt scriptet ind. Der er plads til 200.000 tegn. **Gem som fil** (Alt + S) laver en .ps1-, .cmd- eller .sh-fil.
 
 ## Kunder: midlertidig dokumentation
 Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.

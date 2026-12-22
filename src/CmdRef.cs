@@ -75,7 +75,10 @@ namespace SmartClipboard
         /// <summary>"ps", "cmd" eller "shell" hvis teksten er en kommando, ellers null.</summary>
         public static string ShellOf(string text)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length > 20000) return null;
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string script = ScriptShell(text);
+            if (script != null) return script;
+            if (text.Length > 20000) return null;
             string line = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("#") && !l.StartsWith("::") && !l.StartsWith("REM ", StringComparison.OrdinalIgnoreCase));
             if (line == null) return null;
             bool prompt = Prompt.IsMatch(line), psPrompt = line.StartsWith("PS ") || line.StartsWith("PS>");
@@ -102,6 +105,26 @@ namespace SmartClipboard
             if (win && name.Length >= 3 && !Everyday.Contains(name) && (tok.Length == 1 || Evidence(tok) || !Regex.IsMatch(line, @"[.!?,]\z") && tok.Length <= 3)) return Cmd;
             if ((win || other) && tok.Length > 1 && (Evidence(tok) || other && Has(name + "-" + second, 'L'))) return shell;
             return null;
+        }
+
+        const RegexOptions SM = RegexOptions.Multiline | RegexOptions.IgnoreCase;
+        static readonly Regex
+            NotOurs = new Regex(@"\A\s*(<\?|<!|<html|\{|#!)|^\s*(const|let|import .+ from|using System;|def |elif |fi\s*$|#include)", SM),
+            PsSure = new Regex(@"\[CmdletBinding|^\s*#Requires\s+-|^\s*\.SYNOPSIS\b|^\s*param\s*\(\s*(\[|\$|$)|^\s*using (namespace|module) ", SM),
+            CmdSure = new Regex(@"^\s*@echo off\b|%~dp0", SM);
+        static readonly Regex[] PsHints = {
+            new Regex(@"^\s*\$[\w:]+\s*[+]?=", SM), new Regex(@"\b(foreach|if|while)\s*\([^)\n]*\$", SM), new Regex(@"\b[A-Z][a-z]+-[A-Z][A-Za-z]{2,}\b", RegexOptions.Multiline),
+            new Regex(@"\s-(eq|ne|like|match|gt|lt|notlike|contains)\s", SM), new Regex(@"\$_\b|\$\(|\$env:|\$true\b|\$null\b", SM), new Regex(@"^\s*function\s+[A-Za-z]+-[A-Za-z]+", SM) };
+        static readonly Regex[] CmdHints = {
+            new Regex(@"^\s*@?setlocal\b", SM), new Regex(@"^\s*:\w+\s*$", SM), new Regex(@"\bgoto\s+:?\w+", SM), new Regex(@"^\s*set\s+(/[ap]\s+)?""?\w+=", SM),
+            new Regex(@"\bif\s+(/i\s+)?(not\s+)?(exist|errorlevel|defined)\b", SM), new Regex(@"%\w+%", SM), new Regex(@"^\s*@?rem\s", SM) };
+
+        /// <summary>Genkender et script på flere linjer, også når det begynder med kommentarer, param eller variabler.</summary>
+        static string ScriptShell(string text)
+        {
+            if (text.IndexOf('\n') < 0 || NotOurs.IsMatch(text)) return null;
+            if (PsSure.IsMatch(text) || PsHints.Count(r => r.IsMatch(text)) >= 2) return Ps;
+            return CmdSure.IsMatch(text) || CmdHints.Count(r => r.IsMatch(text)) >= 2 ? Cmd : null;
         }
 
         // Tegn på at ordene er argumenter og ikke en almindelig sætning.

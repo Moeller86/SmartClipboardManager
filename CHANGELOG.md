@@ -1,5 +1,9 @@
 # Ændringer
 
+## 0.20.0
+- Play-ikon på en kommando, når musen holdes over den.
+- Lange scripts genkendes, kan hentes fra en fil, gemmes som fil og køres, også CMD-scripts.
+
 ## 0.19.0
 - Kør en PowerShell- eller CMD-kommando i et nyt vindue, også som administrator. Kommandoen vises først, og der advares ved risikable kommandoer.
 - Fanen Fælles vises altid i hurtigvisningen, og Ctrl + S gemmer en linje til Fælles.

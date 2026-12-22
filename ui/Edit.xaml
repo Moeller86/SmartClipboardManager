@@ -18,10 +18,10 @@
       </DockPanel>
     </StackPanel>
     <StackPanel Grid.Row="3" Margin="0,12,0,5">
-      <TextBlock Text="Indhold" FontSize="13"/>
+      <DockPanel><Button x:Name="FromFile" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Hent fra fil..." FontSize="12" Padding="6,1" Margin="0,-2,-4,0"/><TextBlock Text="Indhold" FontSize="13" VerticalAlignment="Center"/></DockPanel>
       <TextBlock x:Name="FieldHint" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
     </StackPanel>
-    <TextBox x:Name="Body" Grid.Row="4" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Indhold"/>
+    <TextBox x:Name="Body" Grid.Row="4" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Indhold"/>
     <DockPanel Grid.Row="5" Margin="0,10,-6,0">
       <Button x:Name="Fetch" DockPanel.Dock="Right" Content="Hent beskrivelse"/>
       <TextBlock Text="Beskrivelse (valgfri)" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,5"/>

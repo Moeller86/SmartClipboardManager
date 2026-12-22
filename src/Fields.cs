@@ -12,7 +12,7 @@ namespace SmartClipboard
     public static class Fields
     {
         // Ikke ${x}, @{x} og %{x}, som er almindelig PowerShell- og shell-syntaks.
-        static readonly Regex Rx = new Regex(@"(?<![$@%{])\{(\p{L}[\p{L}0-9 _\-]{0,30})(?:=([^{}\r\n]{0,200}))?\}(?!\})");
+        static readonly Regex Rx = new Regex(@"(?<![$@%{])\{(?!(?:return|exit|break|continue|throw|pause)\})(\p{L}[\p{L}0-9 _\-]{0,30})(?:=([^{}\r\n]{0,200}))?\}(?!\})");
         static readonly Regex Cmdlet = new Regex(@"^[A-Za-z]+-[A-Z][A-Za-z0-9]+\z"); // {Get-Date} er en scriptblok
         static readonly Regex Sensitive = new Regex("kode|password|passwd|pwd|secret|hemmelig|token|pinkode", RegexOptions.IgnoreCase);
 
