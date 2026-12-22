@@ -215,6 +215,7 @@ namespace SmartClipboard
             @"^tar\s+-?\w*c|Pak filer i arkiv", @"^tar\s+-?\w*x|Pak arkiv ud", @"^ssh\s+(?:-\S+\s+)*(?:\S+@)?([\w.\-]+)|SSH til $1", @"^scp|Kopiér filer over SSH", @"^df\b|Vis diskplads", @"^du\b|Vis mappestørrelser", @"^docker\s+ps|Vis containere", @"^docker\s+logs|Vis containerlog", @"^docker\s+compose\s+up|Start containere", @"^docker\s+compose\s+down|Stop containere", @"^git\s+pull|Hent ændringer med Git", @"^git\s+push|Send ændringer med Git", @"^git\s+clone|Hent Git-projekt",
         }.Select(x => { int i = x.LastIndexOf('|'); return new[] { x.Substring(0, i).Replace(@"\|", "|"), x.Substring(i + 1) }; }).ToArray();
 
+        public static IEnumerable<string> Names { get { return Whole.Keys; } }
         static readonly Dictionary<string, string> Known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Dansk navn på en cmdlet, vi kender, ellers null.</summary>
         public static string Danish(string cmdlet)

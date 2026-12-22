@@ -118,7 +118,7 @@ C;Opdatér alle programmer med winget;software upgrade;winget upgrade --all";
         }
         static readonly HashSet<string> Filler = new HashSet<string>("en et den det de at på til af for med og eller som jeg vil kan hvordan man skal en i alle min mit mine".Split(' '), StringComparer.CurrentCultureIgnoreCase);
 
-        static Hint Of(string name, string text, string dk, string shell) { return new Hint { Name = name, Text = name, Shell = shell, About = dk == null ? text : dk + ". " + text }; }
+        static Hint Of(string name, string text, string dk, string shell) { return new Hint { Name = name, Text = name, Shell = shell, About = dk == null ? text : text == "" ? dk : dk + ". " + text }; }
 
         /// <summary>Forslag, mens der skrives. De kendte og de korte navne først.</summary>
         public static List<Hint> Complete(string start, string shell, int max = 8)
@@ -235,8 +235,11 @@ C;Opdatér alle programmer med winget;software upgrade;winget upgrade --all";
                 if (list.Items.Count > 0) list.ScrollIntoView(list.SelectedItem);
                 w.Get<TextBlock>("Empty").Show(list.Items.Count == 0);
             };
-            Action take = () => { if (list.SelectedItem != null) { result = (Hint)list.SelectedItem; w.DialogResult = true; } };
-            q.TextChanged += delegate { fill(); };
+            // Vent på en kort pause, så listen ikke sinker den, der skriver hurtigt.
+            var soon = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+            soon.Tick += delegate { soon.Stop(); fill(); };
+            q.TextChanged += delegate { w.Get<TextBlock>("Hint").Show(q.Text == ""); soon.Stop(); soon.Start(); };
+            Action take = () => { if (soon.IsEnabled) { soon.Stop(); fill(); } if (list.SelectedItem != null) { result = (Hint)list.SelectedItem; w.DialogResult = true; } };
             foreach (var t in new[] { ps, cmd, other }) t.Checked += delegate { fill(); };
             list.SelectionChanged += delegate
             {

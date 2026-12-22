@@ -64,7 +64,9 @@ namespace SmartClipboard
             List<KeyValuePair<string, string>> l;
             if (Lists.TryGetValue(shell, out l)) return l;
             char want = shell == Ps ? 'P' : shell == Cmd ? 'C' : 'L';
-            return Lists[shell] = Ref.Value.Values.SelectMany(x => x).Where(e => e.Type == want && Regex.IsMatch(e.Name, @"^[A-Za-z][\w.\-]+\z")).Select(e => new KeyValuePair<string, string>(e.Name, e.Text)).OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList();
+            // Graph, ADSync og lignende står ikke i opslaget, men har et dansk navn.
+            var extra = shell == Ps ? Namer.Names.Where(n => n.IndexOf('-') > 0 && !Has(n, 'P')).Select(n => new KeyValuePair<string, string>(n, "")) : new KeyValuePair<string, string>[0];
+            return Lists[shell] = Ref.Value.Values.SelectMany(x => x).Where(e => e.Type == want && Regex.IsMatch(e.Name, @"^[A-Za-z][\w.\-]+\z")).Select(e => new KeyValuePair<string, string>(e.Name, e.Text)).Concat(extra).OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList();
         }
         static bool Has(string name, char type) { List<Entry> l; return Ref.Value.TryGetValue(name, out l) && l.Any(e => e.Type == type); }
 
@@ -74,7 +76,7 @@ namespace SmartClipboard
         const string Verbs = "Add|Approve|Assert|Backup|Block|Checkpoint|Clear|Close|Compare|Complete|Compress|Confirm|Connect|Convert|ConvertFrom|ConvertTo|Copy|Debug|Deny|Disable|Disconnect|Dismount|Edit|Enable|Enter|Exit|Expand|Export|Find|ForEach|Format|Get|Grant|Group|Import|Initialize|Install|Invoke|Join|Limit|Lock|Measure|Merge|Mount|Move|New|Open|Optimize|Out|Ping|Pop|Protect|Publish|Push|Read|Receive|Redo|Register|Remove|Rename|Repair|Request|Reset|Resize|Resolve|Restart|Restore|Resume|Revoke|Save|Search|Select|Send|Set|Show|Skip|Sort|Split|Start|Step|Stop|Submit|Suspend|Switch|Sync|Tee|Test|Trace|Unblock|Undo|Uninstall|Unlock|Unprotect|Unpublish|Unregister|Update|Use|Wait|Watch|Where|Write";
         static readonly Regex Cmdlet = new Regex(@"(?<![\p{L}0-9_\-.\\/])(?:" + Verbs + @")-[A-Za-z][A-Za-z0-9]{2,}(?![\p{L}0-9_\-])", RegexOptions.IgnoreCase);
         static readonly HashSet<string> Everyday = Words("append assign at attrib break call cd change choice clip color comp compact convert copy date default del detail dir echo edit erase exit expand expose extract filter find for format gain goto help hostname if import inactive label list lodctr mode more mount move net offline online open path pause ping popd print prompt pushd query recover refresh rem remove rename repair replace reset retain sc select set shift shrink sort start time timeout title tree type undo ver verify vol wait where writer");
-        static readonly HashSet<string> Strong = Words("sudo apt apt-get systemctl journalctl winget choco");
+        static readonly HashSet<string> Strong = Words("sudo apt apt-get systemctl journalctl winget choco netsh");
         static readonly HashSet<string> NetSub = Words("user use share start stop localgroup group view time accounts session statistics config computer file");
         static HashSet<string> Words(string s) { return new HashSet<string>(s.Split(' '), StringComparer.OrdinalIgnoreCase); }
 
