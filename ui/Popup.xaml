@@ -37,6 +37,7 @@
         <StackPanel>
           <TextBlock x:Name="Note" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis" Margin="2,0,6,9"/>
           <Image x:Name="FactPicture" Visibility="Collapsed" MaxHeight="130" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+          <TextBox x:Name="NoteEdit" Visibility="Collapsed" AcceptsReturn="True" TextWrapping="Wrap" Height="170" Background="{StaticResource Bg}" Margin="0,0,6,6" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Note"/>
           <WrapPanel x:Name="Actions"/>
           <TextBox x:Name="Result" Visibility="Collapsed" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent" Padding="0,4,0,8" FontFamily="{StaticResource Mono}" FontSize="12.5" MaxHeight="150" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
         </StackPanel>

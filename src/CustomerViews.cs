@@ -15,6 +15,8 @@ namespace SmartClipboard
         public Customer Item { get; private set; }
         public Customer Customer { get { return Item; } }
         public Fact Fact { get; private set; }
+        /// <summary>Kundens note. Den ligger ikke blandt oplysningerne.</summary>
+        public bool IsNote { get; private set; }
         public string Preview { get; private set; }
         public string Sub { get; private set; }
         public string Age { get; private set; }
@@ -35,9 +37,9 @@ namespace SmartClipboard
             Badge = c.Done.HasValue ? "Færdig" : null;
         }
 
-        public CustomerRow(Customer c, Fact f, bool withName) : this(f.Image != null ? Look.Picture : Look.Icon(KindOf(f)), f.Image != null ? Kind.Url : KindOf(f))
+        public CustomerRow(Customer c, Fact f, bool withName) : this(f.Image != null ? Look.Picture : !c.Facts.Contains(f) ? Look.Note : Look.Icon(KindOf(f)), !c.Facts.Contains(f) ? Kind.Path : f.Image != null ? Kind.Url : KindOf(f))
         {
-            Item = c; Fact = f; Preview = f.Label; Age = Row.AgeOf(f.Added);
+            Item = c; Fact = f; IsNote = !c.Facts.Contains(f); Preview = f.Label; Age = Row.AgeOf(f.Added);
             string v = f.Image != null ? "Billede" : f.Hidden ? "••••••••" : f.Value.Split('\n')[0].Trim();
             Sub = withName ? c.Name + ": " + v : v;
             Badge = f.Topic.Trim() == "" ? null : f.Topic.Trim();

@@ -63,7 +63,7 @@ namespace SmartClipboard
             return all.Where(n => words.All(w => n.Text.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0)).OrderByDescending(n => n.Changed).ToList();
         }
         public Note Add(string text) { var n = new Note { Text = text }; all.Add(n); Touch(); return n; }
-        public void Set(Note n, string text) { if (n.Text == text) return; n.Text = text; n.Changed = DateTime.UtcNow; Touch(); }
+        public void Set(Note n, string text) { if (n.Text == text) return; if (!all.Contains(n)) all.Add(n); n.Text = text; n.Changed = DateTime.UtcNow; Touch(); }
         public void Remove(Note n) { if (all.Remove(n)) Touch(); }
         public void DropEmpty(Note except) { if (all.RemoveAll(n => n != except && n.Empty) > 0) Touch(); }
 
@@ -151,6 +151,7 @@ namespace SmartClipboard
                 if (open != null && text.Text != open.Text) { int at = text.CaretIndex; loading = true; text.Text = open.Text; loading = false; text.CaretIndex = Math.Min(at, open.Text.Length); }
                 Refresh(open);
             };
+            win.Activated += delegate { if (Active) Refresh(open); }; // noten kan være rettet i hurtigvisningen imens
             win.Get<Button>("NoteNew").Click += delegate { New(); };
             win.Get<Button>("NoteCopy").Click += delegate { if (open != null && !open.Empty) flash(app.Copy(open.Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
             win.Get<Button>("NoteDelete").Click += delegate

@@ -90,8 +90,8 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 ## Noter
 - **Generelle noter** ligger på fanen **Noter**. Første linje bliver overskriften, og teksten gemmes, mens du skriver.
 - **Hurtig note:** åbn popuppen, tryk **Ctrl + N**, skriv noten, og tryk Enter. **Ctrl + Enter** gemmer en ny, også når søgningen rammer en eksisterende note.
-- I popuppen indsætter Enter den valgte note, og **Ctrl + E** åbner den til rettelse.
-- **Noter om en kunde** skrives øverst på kunden i hovedvinduet. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
+- I popuppen vises den valgte note i fuld længde under listen. Klik i den, eller tryk **Ctrl + E**, for at rette. Esc går tilbage til søgningen. Enter indsætter noten, og **Ctrl + O** åbner den i hovedvinduet.
+- **Noter om en kunde** skrives øverst på kunden i hovedvinduet eller med **Ctrl + E** på kunden i popuppen. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
 - Noter gemmes krypteret og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
 
 ## Skriv som tastetryk

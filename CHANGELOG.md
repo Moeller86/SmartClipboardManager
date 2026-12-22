@@ -1,5 +1,8 @@
 # Ændringer
 
+## 0.18.0
+- Noter vises i fuld længde i hurtigvisningen og kan rettes der. Det gælder også noten på en kunde.
+
 ## 0.17.0
 - Installationsfil (MSI) med genvej i startmenuen. Installerer uden administrator eller kan rulles ud til alle.
 - Datamappe: gem kunder, billeder, noter, favoritter og kommandoer i en mappe, fx i OneDrive. Mappen er krypteret med din egen adgangskode og kan bruges på flere pc'er.
