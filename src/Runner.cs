@@ -84,8 +84,8 @@ namespace SmartClipboard
             string sys = Environment.GetFolderPath(Environment.SpecialFolder.System); // altid det rigtige program, aldrig et fra PATH
             // RemoteSigned gælder kun dette vindue. Har virksomheden sat en strammere politik, vinder den.
             var p = shell == CmdRef.Ps
-                ? new ProcessStartInfo(Path.Combine(sys, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoLogo -NoExit " + (file != null ? "-ExecutionPolicy RemoteSigned -File " + Quote(file) : "-Command " + Quote(prepared)))
-                : new ProcessStartInfo(Path.Combine(sys, "cmd.exe"), "/s /k \"" + (file != null ? "\"" + file + "\"" : prepared) + "\""); // med /s fjernes kun det yderste sæt anførselstegn
+                ? new ProcessStartInfo(Path.Combine(sys, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoLogo -NoExit " + (!string.IsNullOrEmpty(file) ? "-ExecutionPolicy RemoteSigned -File " + Quote(file) : "-Command " + Quote(prepared)))
+                : new ProcessStartInfo(Path.Combine(sys, "cmd.exe"), "/s /k \"" + (!string.IsNullOrEmpty(file) ? "\"" + file + "\"" : prepared) + "\""); // med /s fjernes kun det yderste sæt anførselstegn
             p.UseShellExecute = true;
             p.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (admin) p.Verb = "runas";

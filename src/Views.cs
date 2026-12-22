@@ -102,7 +102,7 @@ namespace SmartClipboard
             {
                 var b = e.OriginalSource as Button; var r = b == null ? null : b.DataContext as Row;
                 if (r == null) return;
-                if ((string)b.Tag == "run") { e.Handled = true; crossed = DateTime.UtcNow; List.SelectedItem = r; RunItem(r.Item); return; }
+                if ((string)b.Tag == "run") { e.Handled = true; crossed = DateTime.UtcNow; List.SelectedItem = r; RunItem(r.Item); AfterLaunch(); return; }
                 if (!r.CanDelete) return;
                 e.Handled = true; crossed = DateTime.UtcNow;
                 if (!r.Item.Kept || Confirm("Slet \"" + r.Preview + "\"? Den er gemt af dig og kan ikke hentes igen.", "Slet")) Delete(r.Item);
@@ -144,7 +144,7 @@ namespace SmartClipboard
             shownId = id;
             current = it == null ? new List<ToolAction>() : Tools.For(it.Kind, it.Text, it.Shell, App.Store.Cfg);
             if (it != null && Runner.Can(it.Kind, it.Shell)) current.Insert(0, new ToolAction { Key = 'K', Label = "Kør...", Launch = () => RunItem(it) });
-            if (it != null && it.Kind == Kind.Command) current.Add(new ToolAction { Key = 'S', Label = "Gem som fil", Launch = () => SaveFile(it) });
+            if (it != null && it.Kind == Kind.Command && it.Text.Trim().IndexOf('\n') >= 0) current.Add(new ToolAction { Key = 'S', Label = "Gem som fil", Launch = () => SaveFile(it) });
             actions.Children.Clear();
             foreach (var a in current) AddButton(a);
             if (it != null && offered != null) OfferNote(it, offered);
