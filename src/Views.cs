@@ -413,6 +413,7 @@ namespace SmartClipboard
         bool closing;
         readonly StackPanel footer;
         readonly Border area;
+        readonly PopupCustomers customers;
 
         public PopupView(App app) : base(app, "Popup.xaml")
         {
@@ -423,7 +424,9 @@ namespace SmartClipboard
             add.Children.Add(Look.Key("Ctrl B"));
             Win.Get<Button>("PictureAdd").Content = add;
             Win.Get<Button>("PictureAdd").Click += delegate { AddPicture(); };
-            Win.Deactivated += delegate { if (!Menu.IsOpen) Hide(); };
+            customers = new PopupCustomers(this, app);
+            Win.Deactivated += delegate { if (!Menu.IsOpen && !customers.Menu.IsOpen) Hide(); };
+            customers.Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
             Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
             // Skriver man, mens en række eller et resultat har fokus, går teksten i søgefeltet.
             Win.PreviewTextInput += (s, e) =>
@@ -444,12 +447,27 @@ namespace SmartClipboard
             TabAll.IsChecked = true; Query.Text = "";
             TabShared.Show(App.Shared.Configured);
             Refresh(true);
-            Win.Get<Border>("PictureBar").Show(Pictures.OnClipboard());
+            bool picture = Pictures.OnClipboard();
+            Win.Get<Border>("PictureBar").Show(picture);
+            Win.Get<Border>("ClipBox").Show(false); Win.Get<TextBlock>("ClipAbout").Text = "";
             Native.PlaceAtCursor(Win);
             Win.Show(); Win.Activate();
             Look.Open((FrameworkElement)Win.Content);
             Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(Win).Handle);
             Query.Focus(); Keyboard.Focus(Query);
+            if (picture) Win.Dispatcher.BeginInvoke(new Action(ShowClipPicture), DispatcherPriority.Background); // efter at vinduet er fremme
+        }
+
+        void ShowClipPicture()
+        {
+            if (!Win.IsVisible) return;
+            string about;
+            var small = Pictures.ClipboardThumb(480, out about);
+            var im = Win.Get<Image>("ClipThumb");
+            im.Source = small;
+            im.ToolTip = small == null ? null : new Image { Source = small, Stretch = Stretch.None };
+            Win.Get<Border>("ClipBox").Show(small != null);
+            Win.Get<TextBlock>("ClipAbout").Text = small == null ? "Billedet kan ikke læses" : about;
         }
 
         protected override Window DialogOwner { get { return null; } }
@@ -470,8 +488,8 @@ namespace SmartClipboard
         void AddPicture()
         {
             byte[] b = Pictures.FromClipboard();
-            if (b == null) return;
-            FactDialog.Ask(App, null, "", null, null, b, "Skærmbillede");
+            if (b == null) { Win.Get<TextBlock>("ClipAbout").Text = "Billedet kan ikke læses"; return; }
+            FactDialog.Ask(App, null, customers.OpenName, null, null, b, "Skærmbillede");
             Hide(); Native.SetForegroundWindow(target);
         }
 
@@ -497,17 +515,21 @@ namespace SmartClipboard
 
         protected override void OnSelected(ClipItem it)
         {
+            if (customers.Showing(it == null)) return;
             area.Show(it != null && it.Kind != Kind.Secret);
             if (App.Paused) Look.KeyHints(footer, "Pause", "Nye kopieringer gemmes ikke. Fortsæt fra ikonet ved uret.");
             else if (it == null) Look.KeyHints(footer, "Esc", "Luk", "Tab", "Skift visning");
             else Look.KeyHints(footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Alt F", it.Shared != null ? "Gem hos mig" : it.Favorite ? "Fjern favorit" : "Favorit", "Shift Del", "Slet", "Ctrl D", "Kunde", "Tab", "Skift");
         }
 
-        protected override async void UseText(string text, bool secret)
+        protected override void UseText(string text, bool secret) { Insert(() => App.Copy(text, secret)); }
+
+        /// <summary>Lukker popuppen, kopierer og indsætter i det program, brugeren kom fra.</summary>
+        async void Insert(Func<bool> copy)
         {
             IntPtr to = target;
             Hide();
-            if (!App.Copy(text, secret)) return;
+            if (!copy()) return;
             if (to == IntPtr.Zero) return;
             Native.SetForegroundWindow(to);
             for (int i = 0; i < 60 && (i < 4 || Native.ModifiersDown()); i++) await Task.Delay(20);
@@ -536,8 +558,9 @@ namespace SmartClipboard
         {
             var mods = Keyboard.Modifiers;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            var it = Selected;
-            if (Menu.IsOpen) return;
+            var it = customers.Active ? null : Selected;
+            if (Menu.IsOpen || customers.Menu.IsOpen) return;
+            if (customers.Active && customers.OnKey(key, mods, TextSelected)) { e.Handled = true; return; }
             if (key == Key.C && mods == ModifierKeys.Control && (TextSelected || it == null)) return;
             e.Handled = true;
             if (key == Key.Escape) Hide();
@@ -545,7 +568,7 @@ namespace SmartClipboard
             else if (key == Key.Up) Move(-1);
             else if (key == Key.PageDown) Move(8);
             else if (key == Key.PageUp) Move(-8);
-            else if (key == Key.Tab) (Showing == Filter.All ? TabFav : Showing == Filter.Favorites ? TabCmd : Showing == Filter.Commands && App.Shared.Configured ? TabShared : TabAll).IsChecked = true;
+            else if (key == Key.Tab) (Showing == Filter.All && !customers.Active ? TabFav : Showing == Filter.Favorites ? TabCmd : customers.Active ? TabAll : Showing == Filter.Commands && App.Shared.Configured ? TabShared : customers.Tab).IsChecked = true;
             else if ((key == Key.Enter || key == Key.C) && it != null && mods == ModifierKeys.Control) Use(it, false);
             else if (key == Key.Enter && it != null) Use(it, true);
             else if (key == Key.B && mods == ModifierKeys.Control) AddPicture();
@@ -553,12 +576,172 @@ namespace SmartClipboard
             else if (key == Key.T && mods == ModifierKeys.Control) { if (it != null) TypeOut(it); }
             else if (key == Key.Delete && mods == ModifierKeys.Shift) { if (it != null) Delete(it); }
             else if (mods == ModifierKeys.Alt && key == Key.F) { if (it != null) Star(it); }
-            else if (mods == ModifierKeys.Alt && key >= Key.A && key <= Key.Z)
+            else if (mods == ModifierKeys.Alt && key >= Key.A && key <= Key.Z && !customers.Active)
             {
                 var a = ByKey((char)('A' + (key - Key.A)));
                 if (a != null) await Run(a);
             }
             else e.Handled = false;
+        }
+
+        // ---------- Fanen Kunder ----------
+
+        /// <summary>Kunderne i popuppen: vælg en kunde, og indsæt en af oplysningerne.</summary>
+        sealed class PopupCustomers
+        {
+            readonly PopupView view;
+            readonly App app;
+            readonly ListBox list;
+            readonly TextBox query;
+            readonly Image picture;
+            Customer open;
+            string context;
+            public readonly RadioButton Tab;
+            public readonly ContextMenu Menu = new ContextMenu();
+
+            public PopupCustomers(PopupView view, App app)
+            {
+                this.view = view; this.app = app;
+                list = view.Win.Get<ListBox>("CustList"); query = view.Query; Tab = view.Win.Get<RadioButton>("TabCust"); picture = view.Win.Get<Image>("FactPicture");
+                Tab.Checked += delegate { open = null; context = null; view.Refresh(true); };
+                app.Customers.Changed += delegate { if (Active && view.Win.IsVisible) Fill(); };
+                view.Win.Get<Button>("CustBack").Click += delegate { Open(null); };
+                list.SelectionChanged += delegate { ShowSelected(); };
+                list.MouseDoubleClick += delegate { if (Selected != null && Selected.Fact != null) Use(Selected.Fact, true); };
+                list.PreviewMouseLeftButtonUp += (s, e) => { var r = At(e.OriginalSource); if (r != null && r.Fact == null) view.Win.Dispatcher.BeginInvoke(new Action(() => Open(r.Customer))); };
+                list.PreviewMouseRightButtonDown += (s, e) => { var r = At(e.OriginalSource); if (r != null) list.SelectedItem = r; };
+                list.MouseRightButtonUp += (s, e) => { var r = At(e.OriginalSource); if (r != null) { e.Handled = true; ShowMenu(r); } };
+            }
+
+            public bool Active { get { return Tab.IsChecked == true; } }
+            public string OpenName { get { return Active && open != null ? open.Name : ""; } }
+            CustomerRow Selected { get { return list.SelectedItem as CustomerRow; } }
+
+            static CustomerRow At(object source)
+            {
+                var d = source as DependencyObject;
+                while (d != null && !(d is ListBoxItem)) d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+                return d == null ? null : ((ListBoxItem)d).DataContext as CustomerRow;
+            }
+
+            /// <summary>Skifter mellem historikkens liste og kundernes. Sand, hvis Kunder vises.</summary>
+            public bool Showing(bool historyEmpty)
+            {
+                view.Win.Get<DockPanel>("CustArea").Show(Active);
+                view.List.Show(!Active);
+                view.Win.Get<WrapPanel>("Actions").Show(!Active);
+                if (Active) Fill(); else picture.Show(false);
+                return Active;
+            }
+
+            void Open(Customer c)
+            {
+                string back = open == null ? null : open.Id;
+                open = c;
+                if (query.Text != "") query.Text = ""; else Fill(); // et tomt søgefelt fylder selv listen
+                if (c == null && back != null) list.SelectedIndex = Math.Max(0, list.Items.Cast<CustomerRow>().ToList().FindIndex(r => r.Fact == null && r.Customer.Id == back));
+                query.Focus();
+            }
+
+            void Fill()
+            {
+                if (open != null && !app.Customers.All.Contains(open)) open = null;
+                string q = query.Text.Trim(), now = (open == null ? "" : open.Id) + "|" + q;
+                int keep = now == context ? list.SelectedIndex : 0;
+                context = now;
+                var rows = open != null ? CustomerStore.FactsOf(open, q).Select(f => new CustomerRow(open, f, false)).ToList()
+                    : app.Customers.ByName(q).Select(c => new CustomerRow(c)).ToList();
+                if (open == null && q != "") rows.AddRange(app.Customers.FindFacts(q).Select(p => new CustomerRow(p.Key, p.Value, true)));
+                list.ItemsSource = rows;
+                list.SelectedIndex = rows.Count == 0 ? -1 : Math.Max(0, Math.Min(rows.Count - 1, keep));
+                if (rows.Count > 0) list.ScrollIntoView(list.SelectedItem);
+                view.Win.Get<DockPanel>("CustCrumb").Show(open != null);
+                view.Win.Get<TextBlock>("CustTitle").Text = open == null ? "" : open.Name;
+                view.Win.Get<StackPanel>("EmptyBox").Show(rows.Count == 0);
+                view.Win.Get<TextBlock>("Empty").Text = q != "" ? "Ingen match på \"" + q + "\"."
+                    : open != null ? "Der er ikke gemt noget på kunden endnu."
+                    : "Ingen kunder endnu. Vælg en linje i historikken, og tryk Ctrl + D for at lægge den til en kunde.";
+                ShowSelected();
+            }
+
+            void ShowSelected()
+            {
+                if (!Active) return;
+                var r = Selected;
+                view.Note.Show(false); view.Result.Show(false);
+                byte[] b = r != null && r.Fact != null && r.Fact.Image != null ? app.Customers.LoadImage(r.Fact.Image) : null;
+                picture.Source = b == null ? null : Pictures.Thumb(b, 480);
+                picture.Show(b != null); view.area.Show(b != null);
+                string esc = open != null ? "Tilbage" : "Luk";
+                if (r == null) Look.KeyHints(view.footer, "Esc", esc, "Tab", "Skift visning");
+                else if (r.Fact == null) Look.KeyHints(view.footer, "Enter", "Åbn", "Ctrl C", "Kopiér alt til Word", "Esc", esc, "Tab", "Skift visning");
+                else if (r.Fact.Image != null) Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Esc", esc, "Tab", "Skift visning");
+                else Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl T", "Skriv som tastetryk", "Esc", esc, "Tab", "Skift visning");
+            }
+
+            /// <summary>Sand, hvis tasten er brugt her.</summary>
+            public bool OnKey(Key key, ModifierKeys mods, bool textSelected)
+            {
+                var r = Selected;
+                if (key == Key.Down || key == Key.Up || key == Key.PageDown || key == Key.PageUp)
+                {
+                    if (r == null) return true;
+                    list.SelectedIndex = Math.Max(0, Math.Min(list.Items.Count - 1, list.SelectedIndex + (key == Key.Down ? 1 : key == Key.Up ? -1 : key == Key.PageDown ? 8 : -8)));
+                    list.ScrollIntoView(list.SelectedItem);
+                }
+                else if (open != null && (key == Key.Escape || key == Key.Back && query.Text == "")) Open(null);
+                else if (key == Key.Enter && r != null)
+                {
+                    if (r.Fact == null) Open(r.Customer); else Use(r.Fact, mods != ModifierKeys.Control);
+                }
+                else if (key == Key.C && mods == ModifierKeys.Control && r != null && !textSelected)
+                {
+                    if (r.Fact == null) CopyAll(r.Customer); else Use(r.Fact, false);
+                }
+                else if (key == Key.T && mods == ModifierKeys.Control) { if (r != null && r.Fact != null && r.Fact.Image == null) TypeOut(r.Fact); }
+                else return false;
+                return true;
+            }
+
+            void ShowMenu(CustomerRow r)
+            {
+                Menu.Items.Clear();
+                if (r.Fact == null)
+                {
+                    Add("Åbn", "Enter", () => Open(r.Customer));
+                    Add("Kopiér alt til Word", "Ctrl+C", () => CopyAll(r.Customer));
+                }
+                else
+                {
+                    Add("Indsæt", "Enter", () => Use(r.Fact, true));
+                    Add("Kopiér", "Ctrl+C", () => Use(r.Fact, false));
+                    if (r.Fact.Image == null) Add("Skriv som tastetryk...", "Ctrl+T", () => TypeOut(r.Fact));
+                }
+                Menu.PlacementTarget = list; Menu.IsOpen = true;
+            }
+            void Add(string text, string keys, Action act)
+            {
+                var i = new MenuItem { Header = text, InputGestureText = keys };
+                i.Click += delegate { view.Win.Dispatcher.BeginInvoke(act, DispatcherPriority.Background); };
+                Menu.Items.Add(i);
+            }
+
+            void Leave() { view.Hide(); Native.SetForegroundWindow(view.target); }
+            bool Copy(Fact f)
+            {
+                if (f.Image == null) return app.Copy(f.Value, f.Hidden);
+                byte[] b = app.Customers.LoadImage(f.Image);
+                if (b == null) return false;
+                try { Clipboard.SetImage(Pictures.Thumb(b, 0)); return true; }
+                catch (System.Runtime.InteropServices.COMException) { return false; }
+            }
+            void Use(Fact f, bool insert)
+            {
+                if (insert) view.Insert(() => Copy(f));
+                else { Copy(f); Leave(); }
+            }
+            void CopyAll(Customer c) { app.CopyRich(CustomerStore.ToText(c), Rtf.Build(c, app.Customers.LoadImage)); Leave(); }
+            void TypeOut(Fact f) { Leave(); Typer.Start(app, f.Value, f.Hidden); }
         }
     }
 

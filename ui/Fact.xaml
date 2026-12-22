@@ -13,8 +13,12 @@
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
       <StackPanel>
         <TextBlock Text="Kunde" FontSize="13" Margin="0,0,0,5"/>
-        <TextBox x:Name="Cust" AutomationProperties.Name="Kunde"/>
-        <WrapPanel x:Name="CustIdeas" Margin="0,7,0,-5"/>
+        <Grid>
+          <TextBox x:Name="Cust" Padding="11,9,40,9" AutomationProperties.Name="Kunde, vælg på listen eller skriv for at søge"/>
+          <Button x:Name="CustOpen" Style="{StaticResource Quiet}" HorizontalAlignment="Right" VerticalAlignment="Center" IsTabStop="False" Focusable="False" Padding="8,6" Margin="0,0,3,0" AutomationProperties.Name="Vis kunder">
+            <Path Data="M0,0 L5,5 L10,0" Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Button>
+        </Grid>
       </StackPanel>
       <StackPanel Grid.Row="1" Margin="0,13,0,0">
         <TextBlock Text="Emne, fx printer (bliver til overskrift)" FontSize="13" Margin="0,0,0,5"/>

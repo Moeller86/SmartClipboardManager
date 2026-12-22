@@ -66,9 +66,14 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 
 1. Vælg en linje, og tryk **Ctrl + D**, eller højreklik og vælg **Læg til kunde**.
-2. Udfyld kunde, emne (fx Printer) og hvad det er (fx IP-adresse). Kunde og emne huskes til næste gang.
+2. Vælg kunden på listen, eller skriv for at søge. Et nyt navn opretter kunden. Udfyld emne (fx Printer) og hvad det er (fx IP-adresse). Kunde og emne huskes til næste gang.
 3. Åbn fanen **Kunder** i hovedvinduet, og vælg **Kopiér til Word**. Hvert emne bliver en overskrift med en tabel under.
 4. Vælg **Færdig**, når det er dokumenteret. Mappen slettes automatisk 30 dage efter.
+
+**Kunder i popuppen**
+- Fanen **Kunder** viser kundemapperne. Enter eller klik åbner en kunde, og Enter på en oplysning indsætter den. Esc går tilbage.
+- Søg på tværs med fx `bager printer`. Skjulte koder vises som prikker, men indsættes rigtigt. Selve koden kan ikke findes ved søgning.
+- **Ctrl + C** på en kunde kopierer hele mappen til Word.
 
 **Billeder**
 - Tag et skærmklip med Win + Shift + S, åbn popuppen, og tryk **Ctrl + B**.

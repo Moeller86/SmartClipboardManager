@@ -9,27 +9,42 @@ using System.Windows.Media;
 
 namespace SmartClipboard
 {
-    /// <summary>En kunde i listen. Bruger samme "Row"-skabelon som historikken.</summary>
+    /// <summary>En kunde eller en af dens oplysninger i en liste. Bruger samme "Row"-skabelon som historikken.</summary>
     public sealed class CustomerRow
     {
-        static readonly Geometry Folder = Look.Icon(Kind.Path);
         public Customer Item { get; private set; }
+        public Customer Customer { get { return Item; } }
+        public Fact Fact { get; private set; }
         public string Preview { get; private set; }
         public string Sub { get; private set; }
         public string Age { get; private set; }
         public string Badge { get; private set; }
         public bool Mono { get { return false; } }
         public bool Fav { get { return false; } }
-        public Geometry Icon { get { return Folder; } }
-        public Brush Ink { get { return Look.Ink(Item.Done.HasValue ? Kind.Command : Kind.Ip); } }
-        public Brush Tint { get { return Look.Tint(Item.Done.HasValue ? Kind.Command : Kind.Ip); } }
+        public Geometry Icon { get; private set; }
+        public Brush Ink { get; private set; }
+        public Brush Tint { get; private set; }
 
-        public CustomerRow(Customer c)
+        CustomerRow(Geometry icon, Kind color) { Icon = icon; Ink = Look.Ink(color); Tint = Look.Tint(color); }
+
+        public CustomerRow(Customer c) : this(Look.Icon(Kind.Path), c.Done.HasValue ? Kind.Command : Kind.Ip)
         {
             Item = c; Preview = c.Name; Age = Row.AgeOf(c.Used);
             Sub = CustomerPanel.StatusOf(c);
             Badge = c.Done.HasValue ? "Færdig" : null;
         }
+
+        public CustomerRow(Customer c, Fact f, bool withName) : this(f.Image != null ? Look.Picture : Look.Icon(KindOf(f)), f.Image != null ? Kind.Url : KindOf(f))
+        {
+            Item = c; Fact = f; Preview = f.Label; Age = Row.AgeOf(f.Added);
+            string v = f.Image != null ? "Billede" : f.Hidden ? "••••••••" : f.Value.Split('\n')[0].Trim();
+            Sub = withName ? c.Name + ": " + v : v;
+            Badge = f.Topic.Trim() == "" ? null : f.Topic.Trim();
+        }
+        static Kind KindOf(Fact f) { return f.Hidden ? Kind.Secret : Detector.Detect(f.Value); }
+
+        /// <summary>Linjen, der opretter en ny kunde.</summary>
+        public static CustomerRow New(string name) { return new CustomerRow(Look.Plus, Kind.Command) { Preview = "Opret \"" + name + "\"", Sub = "Ny kunde" }; }
         public override string ToString() { return Preview + ", " + Sub; }
     }
 
@@ -316,8 +331,6 @@ namespace SmartClipboard
             Action chips = () =>
             {
                 var c = app.Customers.All.FirstOrDefault(x => x.Name.Equals(cust.Text.Trim(), StringComparison.CurrentCultureIgnoreCase));
-                Fill(w.Get<WrapPanel>("CustIdeas"), cust, app.Customers.All.Where(x => !x.Done.HasValue).Select(x => x.Name)
-                    .Where(n => c != null || n.IndexOf(cust.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0), 5);
                 Fill(w.Get<WrapPanel>("TopicIdeas"), topic, (c == null ? new string[0] : c.Topics.Select(g => g.Key)).Concat(CustomerStore.CommonTopics), 7);
                 Fill(w.Get<WrapPanel>("LabelIdeas"), label, isPicture ? CustomerStore.PictureLabels : CustomerStore.LabelsFor(kind, value.Text), 6);
             };
@@ -329,6 +342,7 @@ namespace SmartClipboard
             hidden.Checked += delegate { check(); }; hidden.Unchecked += delegate { check(); };
             w.Get<Button>("Reveal").Click += delegate { reveal = true; check(); value.Focus(); };
             chips(); check();
+            CustomerPicker.Attach(app, w, cust, w.Get<Button>("CustOpen"));
 
             Customer result = null;
             ok.Click += delegate
@@ -349,6 +363,8 @@ namespace SmartClipboard
                 w.DialogResult = true;
             };
             w.Loaded += delegate { w.Activate(); (cust.Text == "" ? cust : topic.Text == "" ? topic : label).Focus(); };
+            // Popuppen lukker, når dette vindue åbner, og Windows kan da nå at give fokus til et andet program.
+            if (owner == null) w.ContentRendered += delegate { Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(w).Handle); };
             w.ShowDialog();
             return result;
         }
@@ -365,6 +381,70 @@ namespace SmartClipboard
                 p.Children.Add(b);
             }
             p.Show(show.Count > 0);
+        }
+    }
+
+    /// <summary>Kundefeltets dropdown: vælg på listen, eller skriv for at søge. Et nyt navn opretter kunden.</summary>
+    static class CustomerPicker
+    {
+        public static void Attach(App app, Window w, TextBox box, Button arrow)
+        {
+            var list = new ListBox { Focusable = false, MaxHeight = 236, Margin = new Thickness(5) };
+            var res = Application.Current.Resources;
+            var pop = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = box, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, VerticalOffset = 4, StaysOpen = true, AllowsTransparency = true,
+                Child = new Border { Background = (Brush)res["Raised"], BorderBrush = (Brush)res["Line"], BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Child = list }
+            };
+            System.Windows.Documents.TextElement.SetFontFamily(pop.Child, (FontFamily)res["Ui"]);
+            bool setting = false;
+
+            Action<bool> fill = everyone =>
+            {
+                string q = box.Text.Trim();
+                bool known = app.Customers.All.Any(c => c.Name.Equals(q, StringComparison.CurrentCultureIgnoreCase));
+                var rows = app.Customers.ByName(everyone ? "" : q).Select(c => new CustomerRow(c)).ToList();
+                if (q != "" && !known) rows.Add(CustomerRow.New(q));
+                list.ItemsSource = rows;
+                list.SelectedIndex = rows.Count == 0 ? -1 : Math.Max(0, rows.FindIndex(r => r.Item != null && r.Item.Name.Equals(q, StringComparison.CurrentCultureIgnoreCase)));
+                if (rows.Count > 0) list.ScrollIntoView(list.SelectedItem);
+                ((FrameworkElement)pop.Child).Width = box.ActualWidth;
+                pop.IsOpen = rows.Count > 0;
+            };
+            Action<CustomerRow> choose = r =>
+            {
+                setting = true;
+                if (r.Item != null) box.Text = r.Item.Name;
+                setting = false;
+                box.CaretIndex = box.Text.Length; pop.IsOpen = false; box.Focus();
+            };
+
+            box.TextChanged += delegate { if (!setting && box.IsKeyboardFocused) fill(false); };
+            box.PreviewMouseLeftButtonUp += delegate { if (!pop.IsOpen && box.SelectionLength == 0) { fill(true); box.SelectAll(); } };
+            arrow.Click += delegate { bool was = pop.IsOpen; box.Focus(); if (was) pop.IsOpen = false; else { fill(true); box.SelectAll(); } };
+            box.PreviewKeyDown += (s, e) =>
+            {
+                if (!pop.IsOpen) { if (e.Key == Key.Down) { fill(true); e.Handled = true; } return; }
+                if (e.Key == Key.Down || e.Key == Key.Up)
+                {
+                    list.SelectedIndex = Math.Max(0, Math.Min(list.Items.Count - 1, list.SelectedIndex + (e.Key == Key.Down ? 1 : -1)));
+                    list.ScrollIntoView(list.SelectedItem);
+                }
+                else if (e.Key == Key.Enter && list.SelectedItem != null) choose((CustomerRow)list.SelectedItem);
+                else if (e.Key == Key.Escape) pop.IsOpen = false;
+                else return;
+                e.Handled = true; // Enter og Esc må ikke også lukke vinduet
+            };
+            list.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                var d = e.OriginalSource as DependencyObject;
+                while (d != null && !(d is ListBoxItem)) d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+                if (d != null) { choose((CustomerRow)((ListBoxItem)d).DataContext); e.Handled = true; }
+            };
+            box.LostKeyboardFocus += (s, e) => { if (!(e.NewFocus is ListBoxItem)) pop.IsOpen = false; };
+            w.LocationChanged += delegate { pop.IsOpen = false; };
+            w.Deactivated += delegate { pop.IsOpen = false; };
+            w.Closed += delegate { pop.IsOpen = false; };
         }
     }
 }

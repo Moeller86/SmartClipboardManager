@@ -27,6 +27,48 @@ namespace SmartClipboard
             return Clipboard.ContainsFileDropList() ? Clipboard.GetFileDropList().Cast<string>().Where(IsPicture).ToList() : new List<string>();
         }
 
+        static bool Unreadable(Exception ex)
+        {
+            return ex is System.Runtime.InteropServices.COMException || ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException
+                || ex is FileFormatException || ex is ArgumentException || ex is OverflowException || ex is InvalidOperationException;
+        }
+
+        /// <summary>
+        /// Lille udgave til visning og en kort beskrivelse. Billedet er null, hvis det ikke kan læses.
+        /// Springer den endelige komprimering over, så popuppen ikke skal vente på den.
+        /// </summary>
+        public static BitmapSource ClipboardThumb(int side, out string about)
+        {
+            about = "";
+            try
+            {
+                BitmapSource s = null;
+                int turn = 1;
+                var png = Clipboard.ContainsData("PNG") ? Clipboard.GetData("PNG") as Stream : null;
+                if (png != null) { var ms = new MemoryStream(); png.CopyTo(ms); s = Decode(ms.ToArray()); }
+                else if (Clipboard.ContainsImage()) s = Clipboard.GetImage();
+                if (s == null)
+                {
+                    var f = Files();
+                    if (f.Count == 0) return null;
+                    about = System.IO.Path.GetFileName(f[0]) + (f.Count > 1 ? " (den første af " + f.Count + ")" : "");
+                    if (new FileInfo(f[0]).Length > 60 * 1024 * 1024) return null;
+                    byte[] b = File.ReadAllBytes(f[0]);
+                    s = Decode(b); turn = Orientation(b);
+                }
+                bool swap = turn == 6 || turn == 8;
+                about += (about == "" ? "" : ", ") + (swap ? s.PixelHeight : s.PixelWidth) + " × " + (swap ? s.PixelWidth : s.PixelHeight);
+                double k = Math.Min(1, (double)side / Math.Max(s.PixelWidth, s.PixelHeight));
+                var t = new TransformGroup();
+                t.Children.Add(new ScaleTransform(k, k));
+                if (turn == 3 || swap) t.Children.Add(new RotateTransform(turn == 3 ? 180 : turn == 6 ? 90 : 270));
+                s = new CachedBitmap(new FormatConvertedBitmap(new TransformedBitmap(s, t), PixelFormats.Bgr24, null, 0), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                s.Freeze();
+                return s;
+            }
+            catch (Exception ex) when (Unreadable(ex)) { return null; }
+        }
+
         /// <summary>Billedet på udklipsholderen, eller null.</summary>
         public static byte[] FromClipboard()
         {
@@ -39,7 +81,7 @@ namespace SmartClipboard
                 var f = Files();
                 return f.Count > 0 ? FromFile(f[0]) : null;
             }
-            catch (System.Runtime.InteropServices.COMException) { return null; }
+            catch (Exception ex) when (Unreadable(ex)) { return null; }
         }
 
         public static byte[] FromFile(string file)

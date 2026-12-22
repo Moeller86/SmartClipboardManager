@@ -71,6 +71,30 @@ namespace SmartClipboard
                 c.Facts.Any(f => f.Topic.IndexOf(w, C) >= 0 || f.Label.IndexOf(w, C) >= 0 || !f.Hidden && f.Value.IndexOf(w, C) >= 0))).ToList();
         }
 
+        static string[] Words(string q) { return (q ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); }
+        static bool Has(string s, string w) { return s.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0; }
+        static bool Has(Fact f, string w) { return Has(f.Topic, w) || Has(f.Label, w) || !f.Hidden && Has(f.Value, w); }
+
+        public List<Customer> ByName(string q)
+        {
+            var words = Words(q);
+            return All.Where(c => words.All(w => Has(c.Name, w))).ToList();
+        }
+
+        /// <summary>Oplysninger på tværs af kunder, fx "bager printer". Mindst ét ord skal passe på selve oplysningen.</summary>
+        public List<KeyValuePair<Customer, Fact>> FindFacts(string q)
+        {
+            var words = Words(q);
+            return All.SelectMany(c => InOrder(c).Where(f => words.Any(w => Has(f, w)) && words.All(w => Has(f, w) || Has(c.Name, w)))
+                .Select(f => new KeyValuePair<Customer, Fact>(c, f))).Take(50).ToList();
+        }
+        public static List<Fact> FactsOf(Customer c, string q)
+        {
+            var words = Words(q);
+            return InOrder(c).Where(f => words.All(w => Has(f, w))).ToList();
+        }
+        static IEnumerable<Fact> InOrder(Customer c) { return c.Topics.SelectMany(g => g); }
+
         public Customer Get(string name)
         {
             name = name.Trim();

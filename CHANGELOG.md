@@ -1,5 +1,10 @@
 # Ændringer
 
+## 0.14.0
+- Hurtigvisningen viser billedet på udklipsholderen som miniature. Hold musen over for at se det større.
+- Ny fane Kunder i hurtigvisningen: find en kunde eller en oplysning, og indsæt den med Enter.
+- Kundefeltet i Læg til kunde er en dropdown, hvor du kan skrive for at søge.
+
 ## 0.13.0
 - Programmet søger ikke længere selv efter opdateringer. Tryk på Søg efter opdatering i Indstillinger eller i menuen ved uret, så hentes og installeres den nye version med det samme.
 
