@@ -1,0 +1,38 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Installeres som udgangspunkt kun for den aktuelle bruger, uden administrator, i %LocalAppData%\Programs.
+       IT kan lægge den i Program Files med:  msiexec /i SmartClipboard.msi ALLUSERS=1 MSIINSTALLPERUSER="" /qn  -->
+  <Package Name="Smart Clipboard" Manufacturer="Smart Clipboard" Version="$(Version)" UpgradeCode="6E0B7D53-2A8F-4C0E-9A41-5D7C3B1F8E26"
+           Language="1030" Codepage="1252" Scope="perUserOrMachine" Compressed="yes">
+    <SummaryInformation Description="Smart Clipboard" Codepage="1252" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="Der er allerede installeret en nyere version af Smart Clipboard." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Programmet kan have opdateret sig selv til en nyere fil end den, MSI'en kender. Læg altid pakkens fil ind. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Moeller86/SmartClipboardManager" />
+    <Icon Id="app.ico" SourceFile="ui/app.ico" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Smart Clipboard">
+        <Component Id="Program" Guid="0B9B3F0C-7C0B-4E55-8B7D-2F6F0E6B9A11">
+          <File Id="Exe" Source="$(Exe)" Name="SmartClipboard.exe" KeyPath="yes">
+            <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="Smart Clipboard" Icon="app.ico" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+          </File>
+          <RemoveFile Id="Old" Name="SmartClipboard.exe.gammel" On="uninstall" />
+          <RemoveFolder Id="Folder" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main"><ComponentRef Id="Program" /></Feature>
+
+    <!-- Start programmet, når en bruger selv har installeret det. Ikke ved stille udrulning. -->
+    <CustomAction Id="Launch" FileRef="Exe" ExeCommand="" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="Launch" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

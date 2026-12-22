@@ -37,6 +37,18 @@ jobs:
           Stop-Process $p
           "Version $have er i orden, $((Get-Item $exe).Length) bytes"
 
+      - name: Byg installationsfilen
+        run: |
+          $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
+          dotnet tool install --global wix --version 5.0.2
+          wix build installer/SmartClipboard.wxs -arch x64 -d "Version=$v" -d "Exe=bin/Release/net48/SmartClipboard.exe" -o SmartClipboard.msi
+          if ($LASTEXITCODE) { throw 'MSI-filen kunne ikke bygges' }
+          # En ældre pakke, så opgraderingen kan afprøves.
+          wix build installer/SmartClipboard.wxs -arch x64 -d "Version=0.0.1" -d "Exe=bin/Release/net48/SmartClipboard.exe" -o gammel.msi
+
+      - name: Afprøv installationsfilen
+        run: ./installer/test.ps1
+
       - name: Hent teksten til udgivelsen
         run: |
           $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
@@ -49,7 +61,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SmartClipboard
-          path: bin/Release/net48/SmartClipboard.exe
+          path: |
+            bin/Release/net48/SmartClipboard.exe
+            SmartClipboard.msi
 
       - name: Udgiv
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')
@@ -57,5 +71,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
-          gh release create "v$v" --target $env:GITHUB_SHA bin/Release/net48/SmartClipboard.exe --title "Smart Clipboard $v" --notes-file noter.md
+          gh release create "v$v" --target $env:GITHUB_SHA bin/Release/net48/SmartClipboard.exe SmartClipboard.msi --title "Smart Clipboard $v" --notes-file noter.md
           if ($LASTEXITCODE) { throw "Version $v kunne ikke udgives. Findes den allerede?" }
