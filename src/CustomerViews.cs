@@ -52,6 +52,132 @@ namespace SmartClipboard
         public override string ToString() { return Preview + ", " + Sub; }
     }
 
+    /// <summary>En kundes oplysninger som kort, ét pr. emne. Bruges i hovedvinduet og i hurtigvisningen.</summary>
+    public sealed class FactCards
+    {
+        readonly App app;
+        readonly StackPanel body;
+        readonly Func<Window> owner;
+        readonly Action<string> flash;
+        readonly Action<Customer, Fact> edit;
+        readonly bool keys;
+        readonly HashSet<Fact> shown = new HashSet<Fact>(); // skjulte værdier, der er vist lige nu
+        public bool MenuOpen { get; private set; }
+        public event Action MenuClosed;
+
+        /// <param name="keys">Om knapperne kan få fokus med Tab.</param>
+        public FactCards(App app, StackPanel body, Func<Window> owner, Action<string> flash, Action<Customer, Fact> edit, bool keys)
+        { this.app = app; this.body = body; this.owner = owner; this.flash = flash; this.edit = edit; this.keys = keys; }
+
+        public void HideAll() { shown.Clear(); }
+        public void Clear() { body.Children.Clear(); }
+        public void Show(Customer c)
+        {
+            body.Children.Clear();
+            foreach (var g in c.Topics)
+            {
+                body.Children.Add(new TextBlock { Text = g.Key == "" ? "Andet" : g.Key, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 7) });
+                var rows = new StackPanel();
+                foreach (var f in g) rows.Children.Add(FactRow(c, f, rows.Children.Count > 0));
+                body.Children.Add(new Border { Style = Res<Style>("Card"), Child = rows });
+            }
+        }
+        bool Confirm(string text)
+        {
+            var o = owner();
+            return (o != null ? MessageBox.Show(o, text, "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)
+                : MessageBox.Show(text, "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)) == MessageBoxResult.OK;
+        }
+        static T Res<T>(string key) { return (T)Application.Current.Resources[key]; }
+
+        Border FactRow(Customer c, Fact f, bool line)
+        {
+            var grid = new Grid { Margin = new Thickness(14, 5, 5, 5) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new TextBlock { Text = f.Label, FontSize = 13, Foreground = Res<Brush>("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 10, 4) });
+
+            bool hide = f.Hidden && !shown.Contains(f);
+            UIElement picture = null;
+            if (f.Image != null)
+            {
+                byte[] b = app.Customers.LoadImage(f.Image);
+                if (b == null) picture = new TextBlock { Text = "Billedet kunne ikke læses", FontSize = 13, Foreground = Res<Brush>("Amber"), Margin = new Thickness(0, 6, 0, 6) };
+                else
+                {
+                    var im = new Image { Source = Pictures.Thumb(b, 360), MaxHeight = 130, MaxWidth = 200, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 8, 6), Cursor = Cursors.Hand, ToolTip = "Vis i fuld størrelse" };
+                    System.Windows.Automation.AutomationProperties.SetName(im, f.Label);
+                    im.MouseLeftButtonUp += delegate { ShowPicture(f); };
+                    picture = im;
+                }
+                Grid.SetColumn(picture, 1); grid.Children.Add(picture);
+            }
+            var value = new TextBox
+            {
+                Text = hide ? "••••••••" : f.Value, IsReadOnly = true, IsTabStop = false, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0, 4, 8, 4),
+                TextWrapping = TextWrapping.Wrap, FontFamily = Res<FontFamily>("Mono"), FontSize = 13, Focusable = !hide, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+            Grid.SetColumn(value, 1); if (picture == null) grid.Children.Add(value);
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            if (f.Hidden) buttons.Children.Add(Small(hide ? "Vis" : "Skjul", () => { if (!shown.Remove(f)) shown.Add(f); Show(c); }));
+            if (f.Image != null) buttons.Children.Add(Small("Kopiér", () => CopyPicture(f)));
+            else buttons.Children.Add(Small("Kopiér", () => flash(app.Copy(f.Value, f.Hidden) ? f.Label + " kopieret" : "Kunne ikke kopiere. Prøv igen.")));
+            buttons.Children.Add(Small("Ret", () => edit(c, f)));
+            Grid.SetColumn(buttons, 2); grid.Children.Add(buttons);
+
+            var menu = new ContextMenu();
+            MenuAdd(menu, "Ret...", () => edit(c, f));
+            MenuAdd(menu, "Flyt op", () => app.Customers.Move(c, f, -1));
+            MenuAdd(menu, "Flyt ned", () => app.Customers.Move(c, f, 1));
+            MenuAdd(menu, "Slet", () =>
+            {
+                if (Confirm("Slet " + f.Label + " hos " + c.Name + "?")) app.Customers.Remove(c, f);
+            });
+            menu.Opened += delegate { MenuOpen = true; }; menu.Closed += delegate { MenuOpen = false; var m = MenuClosed; if (m != null) m(); };
+            value.ContextMenu = menu;
+            return new Border { Child = grid, ContextMenu = menu, Background = Brushes.Transparent, BorderBrush = Res<Brush>("Line"), BorderThickness = new Thickness(0, line ? 1 : 0, 0, 0) };
+        }
+
+        Button Small(string text, Action act)
+        {
+            var b = new Button { Style = Res<Style>("Quiet"), Content = text, FontSize = 12, Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(0), Focusable = keys };
+            b.Click += delegate { act(); };
+            return b;
+        }
+        void MenuAdd(ContextMenu m, string text, Action act)
+        {
+            var i = new MenuItem { Header = text };
+            i.Click += delegate { body.Dispatcher.BeginInvoke(act, System.Windows.Threading.DispatcherPriority.Background); };
+            m.Items.Add(i);
+        }
+
+        void ShowPicture(Fact f)
+        {
+            byte[] b = app.Customers.LoadImage(f.Image);
+            if (b == null) return;
+            var img = Pictures.Thumb(b, 0);
+            var area = SystemParameters.WorkArea;
+            var w = new Window
+            {
+                Title = f.Label, WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = false, Background = Res<Brush>("Bg"),
+                Width = Math.Min(area.Width * 0.9, Math.Max(360, img.PixelWidth + 40)), Height = Math.Min(area.Height * 0.9, Math.Max(260, img.PixelHeight + 70)),
+                Content = new Image { Source = img, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(10) }
+            };
+            var o = owner(); if (o != null) { w.Owner = o; w.WindowStartupLocation = WindowStartupLocation.CenterOwner; }
+            Native.DarkFrame(w, false); w.Icon = app.WindowIcon;
+            w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); };
+            w.Show();
+        }
+        void CopyPicture(Fact f)
+        {
+            byte[] b = app.Customers.LoadImage(f.Image);
+            try { if (b == null) flash("Billedet kunne ikke læses"); else { Clipboard.SetImage(Pictures.Thumb(b, 0)); flash("Billede kopieret"); } }
+            catch (System.Runtime.InteropServices.COMException) { flash("Kunne ikke kopiere. Prøv igen."); }
+        }
+    }
+
     /// <summary>Fanen Kunder i hovedvinduet.</summary>
     public sealed class CustomerPanel
     {
@@ -67,16 +193,16 @@ namespace SmartClipboard
         readonly TextBox note;
         readonly CheckBox noteWord;
         bool loadingNote;
-        readonly HashSet<Fact> shown = new HashSet<Fact>(); // skjulte værdier, der er vist lige nu
+        readonly FactCards cards;
 
         public CustomerPanel(App app, Window win, Action<string> flash)
         {
             this.app = app; this.win = win; this.flash = flash;
-            list = win.Get<ListBox>("CustList"); query = win.Get<TextBox>("Query"); body = win.Get<StackPanel>("CustBody");
+            list = win.Get<ListBox>("CustList"); query = win.Get<TextBox>("Query"); body = win.Get<StackPanel>("CustBody"); cards = new FactCards(app, body, () => win, flash, Add, true);
             heading = win.Get<TextBlock>("CustName"); meta = win.Get<TextBlock>("CustMeta"); empty = win.Get<TextBlock>("CustEmpty");
             detail = win.Get<FrameworkElement>("CustDetail"); emptyBox = win.Get<FrameworkElement>("CustEmptyBox");
             done = win.Get<Button>("CustDone"); copy = win.Get<Button>("CustCopy");
-            list.SelectionChanged += delegate { if (list.SelectedItem != null) { shown.Clear(); ShowDetail(); } };
+            list.SelectionChanged += delegate { if (list.SelectedItem != null) { cards.HideAll(); ShowDetail(); } };
             note = win.Get<TextBox>("CustNote"); noteWord = win.Get<CheckBox>("CustNoteWord");
             Action keep = () =>
             {
@@ -139,7 +265,7 @@ namespace SmartClipboard
         {
             var c = Current;
             detail.Visibility = c == null ? Visibility.Hidden : Visibility.Visible;
-            body.Children.Clear();
+            if (c == null) cards.Clear();
             if (c == null) return;
             if (note.Tag != c || note.Text != (c.Note ?? ""))
             {
@@ -154,85 +280,22 @@ namespace SmartClipboard
             meta.Text = StatusOf(c) + ". Startet " + c.Started.ToLocalTime().ToString("d. MMMM", new CultureInfo("da-DK")) + ".";
             done.Content = c.Done.HasValue ? "Åbn igen" : "Færdig";
             copy.IsEnabled = CanCopy(c);
-            foreach (var g in c.Topics)
-            {
-                body.Children.Add(new TextBlock { Text = g.Key == "" ? "Andet" : g.Key, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 7) });
-                var rows = new StackPanel();
-                foreach (var f in g) rows.Children.Add(FactRow(c, f, rows.Children.Count > 0));
-                body.Children.Add(new Border { Style = Res<Style>("Card"), Child = rows });
-            }
+            cards.Show(c);
         }
-        static bool CanCopy(Customer c) { return c.Facts.Count > 0 || c.NoteToWord && !string.IsNullOrWhiteSpace(c.Note); }
-        static T Res<T>(string key) { return (T)Application.Current.Resources[key]; }
-
-        Border FactRow(Customer c, Fact f, bool line)
-        {
-            var grid = new Grid { Margin = new Thickness(14, 5, 5, 5) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(new TextBlock { Text = f.Label, FontSize = 13, Foreground = Res<Brush>("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 10, 4) });
-
-            bool hide = f.Hidden && !shown.Contains(f);
-            UIElement picture = null;
-            if (f.Image != null)
-            {
-                byte[] b = app.Customers.LoadImage(f.Image);
-                if (b == null) picture = new TextBlock { Text = "Billedet kunne ikke læses", FontSize = 13, Foreground = Res<Brush>("Amber"), Margin = new Thickness(0, 6, 0, 6) };
-                else
-                {
-                    var im = new Image { Source = Pictures.Thumb(b, 360), MaxHeight = 130, MaxWidth = 200, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 8, 6), Cursor = Cursors.Hand, ToolTip = "Vis i fuld størrelse" };
-                    System.Windows.Automation.AutomationProperties.SetName(im, f.Label);
-                    im.MouseLeftButtonUp += delegate { ShowPicture(f); };
-                    picture = im;
-                }
-                Grid.SetColumn(picture, 1); grid.Children.Add(picture);
-            }
-            var value = new TextBox
-            {
-                Text = hide ? "••••••••" : f.Value, IsReadOnly = true, IsTabStop = false, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0, 4, 8, 4),
-                TextWrapping = TextWrapping.Wrap, FontFamily = Res<FontFamily>("Mono"), FontSize = 13, Focusable = !hide, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-            };
-            Grid.SetColumn(value, 1); if (picture == null) grid.Children.Add(value);
-
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-            if (f.Hidden) buttons.Children.Add(Small(hide ? "Vis" : "Skjul", () => { if (!shown.Remove(f)) shown.Add(f); ShowDetail(); }));
-            if (f.Image != null) buttons.Children.Add(Small("Kopiér", () => CopyPicture(f)));
-            else buttons.Children.Add(Small("Kopiér", () => flash(app.Copy(f.Value, f.Hidden) ? f.Label + " kopieret" : "Kunne ikke kopiere. Prøv igen.")));
-            buttons.Children.Add(Small("Ret", () => Add(c, f)));
-            Grid.SetColumn(buttons, 2); grid.Children.Add(buttons);
-
-            var menu = new ContextMenu();
-            MenuAdd(menu, "Ret...", () => Add(c, f));
-            MenuAdd(menu, "Flyt op", () => app.Customers.Move(c, f, -1));
-            MenuAdd(menu, "Flyt ned", () => app.Customers.Move(c, f, 1));
-            MenuAdd(menu, "Slet", () =>
-            {
-                if (MessageBox.Show(win, "Slet " + f.Label + " hos " + c.Name + "?", "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) app.Customers.Remove(c, f);
-            });
-            value.ContextMenu = menu;
-            return new Border { Child = grid, ContextMenu = menu, Background = Brushes.Transparent, BorderBrush = Res<Brush>("Line"), BorderThickness = new Thickness(0, line ? 1 : 0, 0, 0) };
-        }
-
-        static Button Small(string text, Action act)
-        {
-            var b = new Button { Style = Res<Style>("Quiet"), Content = text, FontSize = 12, Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(0) };
-            b.Click += delegate { act(); };
-            return b;
-        }
-        void MenuAdd(ContextMenu m, string text, Action act)
-        {
-            var i = new MenuItem { Header = text };
-            i.Click += delegate { win.Dispatcher.BeginInvoke(act, System.Windows.Threading.DispatcherPriority.Background); };
-            m.Items.Add(i);
-        }
-
+        public static bool CanCopy(Customer c) { return c.Facts.Count > 0 || c.NoteToWord && !string.IsNullOrWhiteSpace(c.Note); }
         void Add(Customer c, Fact f)
         {
             var r = FactDialog.Ask(app, win, c == null ? "" : c.Name, f, null);
             if (r == null) return;
             if (query.Text != "") query.Text = "";
             Refresh(r);
+        }
+
+        void MenuAdd(ContextMenu m, string text, Action act)
+        {
+            var i = new MenuItem { Header = text };
+            i.Click += delegate { win.Dispatcher.BeginInvoke(act, System.Windows.Threading.DispatcherPriority.Background); };
+            m.Items.Add(i);
         }
 
         // ---------- Billeder ----------
@@ -282,29 +345,6 @@ namespace SmartClipboard
             var r = FactDialog.Ask(app, win, Current.Name, null, null, b, label, count);
             if (r != null) Refresh(r);
             return r != null;
-        }
-
-        void ShowPicture(Fact f)
-        {
-            byte[] b = app.Customers.LoadImage(f.Image);
-            if (b == null) return;
-            var img = Pictures.Thumb(b, 0);
-            var area = SystemParameters.WorkArea;
-            var w = new Window
-            {
-                Title = f.Label, Owner = win, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Background = Res<Brush>("Bg"),
-                Width = Math.Min(area.Width * 0.9, Math.Max(360, img.PixelWidth + 40)), Height = Math.Min(area.Height * 0.9, Math.Max(260, img.PixelHeight + 70)),
-                Content = new Image { Source = img, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(10) }
-            };
-            Native.DarkFrame(w, false); w.Icon = app.WindowIcon;
-            w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); };
-            w.Show();
-        }
-        void CopyPicture(Fact f)
-        {
-            byte[] b = app.Customers.LoadImage(f.Image);
-            try { if (b == null) flash("Billedet kunne ikke læses"); else { Clipboard.SetImage(Pictures.Thumb(b, 0)); flash("Billede kopieret"); } }
-            catch (System.Runtime.InteropServices.COMException) { flash("Kunne ikke kopiere. Prøv igen."); }
         }
 
         void CopyAll()

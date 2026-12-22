@@ -282,17 +282,17 @@ namespace SmartClipboard
         }
 
         /// <summary>Gemmer rækken i den fælles mappe. Er der ikke valgt en endnu, vælges den først.</summary>
-        protected void ToShared(ClipItem it)
+        protected bool ToShared(ClipItem it)
         {
-            if (it.Kind == Kind.Secret) { Tell("Teksten ligner en adgangskode og kan ikke gemmes i Fælles.", "Fælles"); return; }
-            if (it.Shared != null) return;
+            if (it.Kind == Kind.Secret) { Tell("Teksten ligner en adgangskode og kan ikke gemmes i Fælles.", "Fælles"); return false; }
+            if (it.Shared != null) return false;
             if (!App.Shared.Configured)
             {
                 Tell("Vælg først den fælles mappe. Den skal være synkroniseret fra SharePoint til denne pc.", "Fælles");
                 App.OpenSettings();
-                if (!App.Shared.Configured) return;
+                if (!App.Shared.Configured) return false;
             }
-            EditItem(it, null, DialogOwner, true);
+            return EditItem(it, null, DialogOwner, true);
         }
 
         void AddTools(ClipItem it, string delete)
@@ -365,7 +365,7 @@ namespace SmartClipboard
         protected static bool TextSelected { get { var t = Keyboard.FocusedElement as TextBox; return t != null && t.SelectionLength > 0; } }
 
         /// <summary>Gem eller redigér. Uden ejer (fra popuppen) åbner vinduet ved musen.</summary>
-        protected void EditItem(ClipItem it, string startShell, Window owner, bool share = false)
+        protected bool EditItem(ClipItem it, string startShell, Window owner, bool share = false)
         {
             bool common = share || it != null && it.Shared != null;
             var w = Ui.Load<Window>("Edit.xaml");
@@ -468,12 +468,90 @@ namespace SmartClipboard
                 w.DialogResult = true;
             };
             w.Loaded += delegate { w.Activate(); name.Focus(); };
-            if (w.ShowDialog() != true) return;
-            if (common) { if (share) { Query.Text = ""; TabShared.IsChecked = true; } return; }
+            if (w.ShowDialog() != true) return false;
+            if (common) { if (share) { Query.Text = ""; TabShared.IsChecked = true; } return true; }
             string type = shell();
             // En almindelig tekst må gerne stadig genkendes som fx IP eller mail.
             if (it == null) { Query.Text = ""; (type == CmdRef.PlainText ? TabFav : TabCmd).IsChecked = true; List.SelectedIndex = -1; }
             App.Store.SaveItem(it, name.Text, body.Text, note.Text, type);
+            return true;
+        }
+    }
+
+    /// <summary>Højre side med overskrift, beskrivelse, farvet indhold og knapper. Ens i hovedvinduet og i hurtigvisningen.</summary>
+    public sealed class DetailPane
+    {
+        readonly TextBlock heading, meta, paintedText;
+        readonly TextBox content;
+        readonly Border paintedBox, tile;
+        readonly System.Windows.Shapes.Path icon;
+        readonly Button fav, edit, del, shareIt;
+        readonly Grid detail;
+        string painted;
+        bool hasPaint;
+
+        public DetailPane(Window Win)
+        {
+            heading = Win.Get<TextBlock>("Heading"); content = Win.Get<TextBox>("Content");
+            paintedText = Win.Get<TextBlock>("Painted"); paintedBox = Win.Get<Border>("PaintedBox");
+            // Den farvede visning kan ikke markeres; et klik skifter til et almindeligt tekstfelt.
+            paintedBox.PreviewMouseLeftButtonUp += delegate { paintedBox.Show(false); content.Focus(); };
+            content.LostKeyboardFocus += (s, e) => { if (hasPaint && !(e.NewFocus is MenuItem) && !(e.NewFocus is ContextMenu)) paintedBox.Show(true); };
+            meta = Win.Get<TextBlock>("Meta"); icon = Win.Get<System.Windows.Shapes.Path>("Icon"); tile = Win.Get<Border>("Tile");
+            fav = Win.Get<Button>("Fav"); edit = Win.Get<Button>("Edit"); del = Win.Get<Button>("Delete");
+            detail = Win.Get<Grid>("Detail"); shareIt = Win.Get<Button>("ShareIt");
+            // Kortet følger indholdet, men lader altid plads til det, der står over og under.
+            SizeChangedEventHandler fit = delegate
+            {
+                double used = detail.Children.Cast<FrameworkElement>().Where(c => c != content && c != paintedBox && c.Visibility == Visibility.Visible).Sum(c => c.ActualHeight + c.Margin.Top + c.Margin.Bottom);
+                content.MaxHeight = paintedBox.MaxHeight = Math.Max(96, detail.ActualHeight - used - 4);
+            };
+            detail.SizeChanged += fit;
+            foreach (FrameworkElement c in detail.Children) if (c != content && c != paintedBox) c.SizeChanged += fit;
+        }
+
+        public void Show(ClipItem it)
+        {
+            detail.Visibility = it == null ? Visibility.Hidden : Visibility.Visible;
+            if (it == null) return;
+            heading.Text = !string.IsNullOrEmpty(it.Title) ? it.Title : it.Kind == Kind.Command ? ShellName(it.Shell) : Heading(it.Kind);
+            string body = it.Kind == Kind.Secret
+                ? "Indholdet ligner noget følsomt og vises derfor ikke. Du kan stadig kopiere det." + (it.Favorite ? "" : " Det glemmes efter 5 minutter.")
+                : it.Text;
+            icon.Data = Look.Icon(it.Kind); icon.Stroke = Look.Ink(it.Kind); tile.Background = Look.Tint(it.Kind);
+            int lines = it.Text.Split('\n').Length;
+            string size = it.Kind == Kind.Secret ? "" : lines > 1 ? ", " + lines + " linjer" : ", " + it.Text.Length + " tegn";
+            meta.Text = (string.IsNullOrEmpty(it.Title) ? "" : (it.Kind == Kind.Command ? ShellName(it.Shell) : Heading(it.Kind)) + ", ") + (string.IsNullOrEmpty(it.Title) ? "Brugt " : "brugt ") + it.Used.ToLocalTime().ToString("d. MMM 'kl.' HH:mm", new System.Globalization.CultureInfo("da-DK")) + size;
+            string key = it.Kind + it.Shell + it.Kept + body;
+            if (painted != key)
+            {
+                painted = key;
+                content.Text = body;
+                content.FontFamily = (FontFamily)Application.Current.Resources[it.Kind == Kind.Text || it.Kind == Kind.Secret ? "Ui" : "Mono"];
+                hasPaint = body.Length <= 8000 && (it.Kind == Kind.Command || it.Kind == Kind.Text && it.Kept && Fields.In(body).Count > 0);
+                paintedBox.Show(hasPaint);
+                paintedText.FontFamily = content.FontFamily;
+                if (hasPaint) Look.Paint(paintedText, body, it.Kind == Kind.Command ? it.Shell : "", it.Kept);
+            }
+            if (it.Shared != null) meta.Text = (it.Shared.Conflict ? "Konfliktkopi. Ret den ene, og slet den anden. " : "") + it.Shared.History;
+            fav.Content = it.Shared != null ? "Gem hos mig" : it.Favorite ? "Fjern favorit" : "Gør til favorit";
+            del.Content = it.Shared != null ? "Slet for alle" : "Slet";
+            edit.Content = it.Kept ? "Redigér" : "Gem kommando";
+            edit.Show(it.Kept || it.Kind == Kind.Command);
+            shareIt.Show(it.Shared == null && it.Kind != Kind.Secret);
+        }
+
+        static string ShellName(string s) { return s == CmdRef.Ps ? "PowerShell-kommando" : s == CmdRef.Cmd ? "CMD-kommando" : "Shell-kommando"; }
+
+        static string Heading(Kind k)
+        {
+            switch (k)
+            {
+                case Kind.Ip: return "IP-adresse"; case Kind.Mac: return "MAC-adresse"; case Kind.Url: return "Weblink";
+                case Kind.Email: return "Mailadresse"; case Kind.Domain: return "Domæne"; case Kind.Host: return "Computernavn";
+                case Kind.Path: return "Sti"; case Kind.Guid: return "GUID"; case Kind.Secret: return "Skjult indhold";
+                default: return "Tekst";
+            }
         }
     }
 
@@ -482,19 +560,17 @@ namespace SmartClipboard
         IntPtr target;
         bool closing;
         readonly StackPanel footer;
-        readonly Border area;
+        readonly DetailPane pane;
+        readonly DispatcherTimer flash = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
         readonly PopupCustomers customers;
         readonly PopupNotes notes;
         readonly PopupEditor editor;
 
         public PopupView(App app) : base(app, "Popup.xaml")
         {
-            footer = Win.Get<StackPanel>("Footer"); area = Win.Get<Border>("ActionArea");
+            footer = Win.Get<StackPanel>("Footer"); pane = new DetailPane(Win);
             Native.DarkFrame(Win, true);
-            var add = new StackPanel { Orientation = Orientation.Horizontal };
-            add.Children.Add(new TextBlock { Text = "Læg til kunde", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            add.Children.Add(Look.Key("Ctrl B"));
-            Win.Get<Button>("PictureAdd").Content = add;
+            Win.Get<Button>("PictureAdd").Content = WithKey("Læg til kunde", "Ctrl B");
             Win.Get<Button>("PictureAdd").Click += delegate { AddPicture(); };
             Win.Get<Button>("PictureClear").Click += delegate
             {
@@ -503,7 +579,18 @@ namespace SmartClipboard
             };
             editor = new PopupEditor(this);
             customers = new PopupCustomers(this, app); notes = new PopupNotes(this, app);
-            Win.Deactivated += delegate { if (!Menu.IsOpen && !customers.Menu.IsOpen) Hide(); };
+            Win.Get<Button>("Insert").Click += delegate { if (Selected != null) Use(Selected, true); };
+            Win.Get<Button>("Copy").Click += delegate { if (Selected != null) Use(Selected, false); };
+            Win.Get<Button>("Fav").Click += delegate { if (Selected != null) Star(Selected); };
+            Win.Get<Button>("ShareIt").Click += delegate { var it = Selected; if (it != null) Dialog(() => ToShared(it)); };
+            Win.Get<Button>("Edit").Click += delegate { var it = Selected; if (it != null) Dialog(() => EditItem(it, null, null)); };
+            Win.Get<Button>("Delete").Click += delegate { if (Selected != null) Delete(Selected); };
+            Win.Get<Button>("NewCmd").Content = WithKey("Ny kommando", "Ctrl K"); Win.Get<Button>("NoteNew").Content = WithKey("Ny note", "Ctrl N");
+            Win.Get<Button>("NewCmd").Click += delegate { NewItem(CmdRef.Ps); };
+            Win.Get<Button>("NewFav").Click += delegate { NewItem(null); };
+            Win.Get<Button>("NoteNew").Click += delegate { notes.New(); };
+            flash.Tick += delegate { flash.Stop(); if (Win.IsVisible && !editor.Active) Refresh(false); };
+            Win.Deactivated += delegate { if (!AnyMenu) Hide(); };
             customers.Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
             Menu.Closed += delegate { if (!Win.IsActive) Hide(); else Query.Focus(); };
             // Skriver man, mens en række eller et resultat har fokus, går teksten i søgefeltet.
@@ -523,15 +610,64 @@ namespace SmartClipboard
         bool NeedsFolder { get { return Showing == Filter.Shared && !App.Shared.Configured; } }
         void ChooseFolder() { Hide(); App.OpenSettings(); }
 
+        bool AnyMenu { get { return Menu.IsOpen || customers.Menu.IsOpen || customers.Cards.MenuOpen; } }
+
+        static StackPanel WithKey(string text, string key)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            p.Children.Add(new TextBlock { Text = text, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            p.Children.Add(Look.Key(key));
+            return p;
+        }
+
+        /// <summary>Kort besked i bunden, uden at lukke.</summary>
+        void Flash(string s) { Win.Get<Border>("PictureBar").Show(Pictures.OnClipboard()); Look.KeyHints(footer, "OK", s); flash.Stop(); flash.Start(); }
+
+        /// <summary>Et vindue oven på lukker hurtigvisningen. Blev der gemt noget, åbnes den igen på samme fane, så man ser det.</summary>
+        void Dialog(Func<bool> ask)
+        {
+            IntPtr to = target;
+            bool saved = ask();
+            Hide();
+            target = to;
+            if (saved) Open(null); else Native.SetForegroundWindow(to);
+        }
+        void NewItem(string shell) { Dialog(() => EditItem(null, shell, null, Showing == Filter.Shared && App.Shared.Configured)); }
+
+        enum Side { Clip, Customer, Note }
+        void Show(Side side, bool any)
+        {
+            Win.Get<Grid>("ClipDetail").Show(side == Side.Clip);
+            Win.Get<Grid>("SidePane").Show(side != Side.Clip && any);
+            bool c = side == Side.Customer;
+            foreach (string n in new[] { "CustHead", "CustScroll", "CustButtons" }) Win.Get<FrameworkElement>(n).Show(c);
+            foreach (string n in new[] { "NoteMeta", "NoteButtons" }) Win.Get<FrameworkElement>(n).Show(!c);
+            var box = Win.Get<TextBox>("NoteEdit");
+            box.MaxHeight = c ? 130 : double.PositiveInfinity;
+            Win.Get<RowDefinition>("EditRow").Height = c ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+            Win.Get<RowDefinition>("BodyRow").Height = c ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            if (!c) { Win.Get<TextBlock>("CustNoteHint").Show(false); Win.Get<CheckBox>("CustNoteWord").Show(false); }
+            Win.Get<Button>("NewCmd").Show(side == Side.Clip); Win.Get<Button>("NewFav").Show(side == Side.Clip);
+            Win.Get<Button>("CustNew").Show(c); Win.Get<Button>("NoteNew").Show(side == Side.Note);
+        }
+
         public void Toggle()
         {
             if (Win.IsVisible) { Hide(); return; }
             target = Native.GetForegroundWindow();
-            TabAll.IsChecked = true; Query.Text = "";
+            Open(TabAll);
+        }
+
+        /// <param name="tab">Fanen der vises, eller null for den samme som sidst.</param>
+        void Open(RadioButton tab)
+        {
+            if (tab != null) tab.IsChecked = true;
+            Query.Text = "";
             Refresh(true);
             bool picture = Pictures.OnClipboard();
             Win.Get<Border>("PictureBar").Show(picture);
             Win.Get<Border>("ClipBox").Show(false); Win.Get<TextBlock>("ClipAbout").Text = "";
+            Win.Width = Math.Min(980, SystemParameters.WorkArea.Width - 16); Win.Height = Math.Min(640, SystemParameters.WorkArea.Height - 16);
             Native.PlaceAtCursor(Win);
             Win.Show(); Win.Activate();
             Look.Open((FrameworkElement)Win.Content);
@@ -584,24 +720,22 @@ namespace SmartClipboard
             if (s != null) Typer.Start(App, s, secret);
         }
 
-        void Hide() { if (closing || !Win.IsVisible) return; closing = true; Win.Hide(); closing = false; }
+        void Hide() { if (closing || !Win.IsVisible) return; closing = true; flash.Stop(); customers.Cards.HideAll(); Win.Hide(); closing = false; }
 
         protected override bool ActionsFocusable { get { return false; } }
         protected override object ActionLabel(ToolAction a)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal };
-            p.Children.Add(new TextBlock { Text = a.Label, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            p.Children.Add(Look.Key("Alt " + a.Key));
-            return p;
+            return WithKey(a.Label, "Alt " + a.Key);
         }
 
         protected override void OnSelected(ClipItem it)
         {
             bool cust = customers.Showing(), note = notes.Showing();
             if (!cust && !note) editor.Close();
-            List.Show(!cust && !note); Win.Get<WrapPanel>("Actions").Show(!cust && !note);
+            List.Show(!cust && !note);
             if (cust || note) return;
-            area.Show(it != null && it.Kind != Kind.Secret);
+            Show(Side.Clip, true);
+            pane.Show(it);
             if (App.Paused) Look.KeyHints(footer, "Pause", "Nye kopieringer gemmes ikke. Fortsæt fra ikonet ved uret.");
             else if (NeedsFolder) Look.KeyHints(footer, "Enter", "Vælg fælles mappe", "Esc", "Luk", "Tab", "Skift visning");
             else if (it == null) Look.KeyHints(footer, "Esc", "Luk", "Tab", "Skift visning");
@@ -646,7 +780,7 @@ namespace SmartClipboard
             var mods = Keyboard.Modifiers;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var it = customers.Active || notes.Active ? null : Selected;
-            if (Menu.IsOpen || customers.Menu.IsOpen) return;
+            if (AnyMenu) return;
             if (editor.Active)
             {
                 // Mens der skrives i en note, hører alle andre taster til teksten.
@@ -665,9 +799,10 @@ namespace SmartClipboard
             else if ((key == Key.Enter || key == Key.C) && it != null && mods == ModifierKeys.Control) Use(it, false);
             else if (key == Key.Enter && it != null) Use(it, true);
             else if (key == Key.Enter && NeedsFolder && !customers.Active && !notes.Active) ChooseFolder();
-            else if (key == Key.S && mods == ModifierKeys.Control) { if (it != null) { ToShared(it); Hide(); } }
+            else if (key == Key.S && mods == ModifierKeys.Control) { if (it != null) Dialog(() => ToShared(it)); }
             else if (key == Key.B && mods == ModifierKeys.Control) AddPicture();
-            else if (key == Key.N && mods == ModifierKeys.Control) notes.Tab.IsChecked = true;
+            else if (key == Key.K && mods == ModifierKeys.Control) NewItem(CmdRef.Ps);
+            else if (key == Key.N && mods == ModifierKeys.Control) { if (notes.Active) notes.New(); else notes.Tab.IsChecked = true; }
             else if (key == Key.D && mods == ModifierKeys.Control) { if (it != null) ToCustomer(it); }
             else if (key == Key.T && mods == ModifierKeys.Control) { if (it != null) TypeOut(it); }
             else if (key == Key.Delete && mods == ModifierKeys.Shift) { if (it != null) Delete(it); }
@@ -714,9 +849,8 @@ namespace SmartClipboard
                     else { box.IsUndoEnabled = false; box.IsUndoEnabled = true; box.ScrollToHome(); } // Ctrl+Z må ikke hente en anden note
                 }
                 shown = note;
-                box.Show(true); view.area.Show(true); view.Note.Show(false);
             }
-            public void Close() { save = null; shown = null; box.Show(false); }
+            public void Close() { save = null; shown = null; }
             public void Focus() { box.Focus(); box.CaretIndex = box.Text.Length; box.ScrollToEnd(); }
         }
 
@@ -740,6 +874,15 @@ namespace SmartClipboard
                 app.Notes.Replaced += delegate { if (Active && view.Win.IsVisible) Fill(); }; // fra en anden pc
                 list.SelectionChanged += delegate { ShowSelected(); };
                 list.MouseDoubleClick += delegate { Enter(Selected); };
+                Func<Note> now = () => view.editor.Shown as Note;
+                view.Win.Get<Button>("NoteInsert").Click += delegate { if (now() != null) view.UseText(now().Text, false); };
+                view.Win.Get<Button>("NoteCopy").Click += delegate { if (now() != null) view.Flash(app.Copy(now().Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
+                view.Win.Get<Button>("NoteOpen").Click += delegate { var n = now(); if (n != null) { app.OpenNote(n); view.Hide(); } };
+                view.Win.Get<Button>("NoteDelete").Click += delegate
+                {
+                    var n = now();
+                    if (n != null) view.Dialog(() => { if (!n.Empty && !view.Confirm("Slet noten \"" + n.Title + "\"? Det kan ikke fortrydes.", "Slet note")) return false; view.editor.Close(); app.Notes.Remove(n); return true; });
+                };
             }
 
             public bool Active { get { return Tab.IsChecked == true; } }
@@ -778,13 +921,30 @@ namespace SmartClipboard
             {
                 if (!Active || filling) return;
                 var r = Selected;
-                view.Result.Show(false); view.Note.Show(false);
-                if (r == null || r.Item == null) { view.editor.Close(); view.area.Show(false); }
-                else { var n = r.Item; view.editor.Open(n, n.Text, t => app.Notes.Set(n, t)); }
+                if (r == null || r.Item == null) { view.editor.Close(); view.Show(Side.Note, false); }
+                else Edit(r.Item);
                 if (r == null) Look.KeyHints(view.footer, "Esc", "Luk", "Tab", "Skift visning");
                 else if (r.Item == null) Look.KeyHints(view.footer, "Enter", "Gem note", "Esc", "Luk", "Tab", "Skift visning");
                 else if (view.Query.Text.Trim() != "") Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl E", "Ret", "Ctrl Enter", "Gem som ny note");
                 else Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl E", "Ret", "Ctrl O", "Åbn i hovedvinduet", "Tab", "Skift");
+            }
+
+            void Edit(Note n)
+            {
+                view.Show(Side.Note, true);
+                view.editor.Open(n, n.Text, t => app.Notes.Set(n, t));
+                view.Win.Get<TextBlock>("NoteMeta").Text = "Oprettet " + n.Created.ToLocalTime().ToString("d. MMMM yyyy", new System.Globalization.CultureInfo("da-DK")) + ". Gemmes automatisk.";
+            }
+
+            /// <summary>En ny, tom note, klar til at skrive i. Forbliver den tom, forsvinder den igen.</summary>
+            public void New()
+            {
+                if (view.editor.Active) view.Query.Focus();
+                view.Query.Text = "";
+                filling = true; list.SelectedIndex = -1; filling = false;
+                view.Win.Get<StackPanel>("EmptyBox").Show(false);
+                Edit(app.Notes.Add(""));
+                view.editor.Focus();
             }
 
             void Enter(NoteRow r)
@@ -828,8 +988,10 @@ namespace SmartClipboard
             readonly App app;
             readonly ListBox list;
             readonly TextBox query;
-            readonly Image picture;
-            Customer open;
+            Customer open, on;
+            bool loading;
+            readonly TextBox note; readonly CheckBox noteWord;
+            public readonly FactCards Cards;
             string context;
             public readonly RadioButton Tab;
             public readonly ContextMenu Menu = new ContextMenu();
@@ -837,19 +999,28 @@ namespace SmartClipboard
             public PopupCustomers(PopupView view, App app)
             {
                 this.view = view; this.app = app;
-                list = view.Win.Get<ListBox>("CustList"); query = view.Query; Tab = view.Win.Get<RadioButton>("TabCust"); picture = view.Win.Get<Image>("FactPicture");
+                list = view.Win.Get<ListBox>("CustList"); query = view.Query; Tab = view.Win.Get<RadioButton>("TabCust");
+                note = view.Win.Get<TextBox>("NoteEdit"); noteWord = view.Win.Get<CheckBox>("CustNoteWord");
+                Cards = new FactCards(app, view.Win.Get<StackPanel>("CustBody"), () => null, view.Flash, (c, f) => Ask(c.Name, f), false);
+                Cards.MenuClosed += delegate { if (!view.Win.IsActive) view.Hide(); };
+                note.TextChanged += delegate { NoteTools(); };
+                RoutedEventHandler word = delegate { if (!loading && Active && on != null) { app.Customers.SetNote(on, on.Note ?? "", noteWord.IsChecked == true); view.Win.Get<Button>("CustCopy").IsEnabled = CustomerPanel.CanCopy(on); } };
+                noteWord.Checked += word; noteWord.Unchecked += word;
+                view.Win.Get<Button>("CustNew").Click += delegate { Ask("", null); };
+                view.Win.Get<Button>("CustAdd").Click += delegate { if (on != null) Ask(on.Name, null); };
+                view.Win.Get<Button>("CustCopy").Click += delegate { if (on != null) CopyAll(on); };
+                view.Win.Get<Button>("CustDone").Click += delegate { if (on != null) app.Customers.ToggleDone(on); };
                 Tab.Checked += delegate { open = null; context = null; view.Refresh(true); };
                 app.Customers.Changed += delegate { if (Active && view.Win.IsVisible) Fill(); };
                 view.Win.Get<Button>("CustBack").Click += delegate { Open(null); };
                 list.SelectionChanged += delegate { ShowSelected(); };
-                list.MouseDoubleClick += delegate { if (Selected != null && Selected.Fact != null) Use(Selected.Fact, true); };
-                list.PreviewMouseLeftButtonUp += (s, e) => { var r = At(e.OriginalSource); if (r != null && r.Fact == null) view.Win.Dispatcher.BeginInvoke(new Action(() => Open(r.Customer))); };
+                list.MouseDoubleClick += delegate { var r = Selected; if (r == null) return; if (r.Fact != null) Use(r.Fact, true); else view.Win.Dispatcher.BeginInvoke(new Action(() => Open(r.Customer))); };
                 list.PreviewMouseRightButtonDown += (s, e) => { var r = At(e.OriginalSource); if (r != null) list.SelectedItem = r; };
                 list.MouseRightButtonUp += (s, e) => { var r = At(e.OriginalSource); if (r != null) { e.Handled = true; ShowMenu(r); } };
             }
 
             public bool Active { get { return Tab.IsChecked == true; } }
-            public string OpenName { get { return Active && open != null ? open.Name : ""; } }
+            public string OpenName { get { return Active && on != null ? on.Name : ""; } }
             CustomerRow Selected { get { return list.SelectedItem as CustomerRow; } }
 
             static CustomerRow At(object source)
@@ -863,7 +1034,7 @@ namespace SmartClipboard
             public bool Showing()
             {
                 view.Win.Get<DockPanel>("CustArea").Show(Active);
-                if (Active) Fill(); else picture.Show(false);
+                if (Active) Fill();
                 return Active;
             }
 
@@ -902,26 +1073,46 @@ namespace SmartClipboard
             {
                 if (!Active) return;
                 var r = Selected;
-                view.Note.Show(false); view.Result.Show(false);
-                if (r != null && r.IsNote) EditNote(r.Customer); else view.editor.Close();
-                byte[] b = r != null && r.Fact != null && r.Fact.Image != null ? app.Customers.LoadImage(r.Fact.Image) : null;
-                picture.Source = b == null ? null : Pictures.Thumb(b, 480);
-                picture.Show(b != null); view.area.Show(b != null || r != null && r.IsNote);
+                ShowCustomer(r != null ? r.Customer : open);
                 string esc = open != null ? "Tilbage" : "Luk";
                 if (r == null) Look.KeyHints(view.footer, "Esc", esc, "Tab", "Skift visning");
-                else if (r.Fact == null) Look.KeyHints(view.footer, "Enter", "Åbn", "Ctrl C", "Kopiér alt til Word", "Ctrl E", "Note", "Esc", esc, "Tab", "Skift visning");
+                else if (r.Fact == null) Look.KeyHints(view.footer, "Enter", "Åbn", "Ctrl C", "Kopiér alt til Word", "Ctrl E", "Skriv note", "Esc", esc, "Tab", "Skift visning");
                 else if (r.IsNote || r.Fact.Image != null) Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl E", r.IsNote ? "Ret" : "Note", "Esc", esc, "Tab", "Skift visning");
                 else Look.KeyHints(view.footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Ctrl T", "Skriv som tastetryk", "Ctrl E", "Note", "Esc", esc, "Tab", "Skift");
             }
 
-            void EditNote(Customer c) { view.editor.Open(c, c.Note ?? "", t => app.Customers.SetNote(c, t, c.NoteToWord)); }
-            /// <summary>Åbner kunden med noten klar til at skrive i, også når der ikke er nogen endnu.</summary>
-            void WriteNote(Customer c)
+            /// <summary>Højre side: noten og alle kundens oplysninger.</summary>
+            void ShowCustomer(Customer c)
             {
-                if (open != c || query.Text != "") Open(c);
-                int at = list.Items.Cast<CustomerRow>().ToList().FindIndex(x => x.IsNote);
-                if (at >= 0) list.SelectedIndex = at;
-                EditNote(c); view.editor.Focus();
+                if (on != c) Cards.HideAll();
+                on = c;
+                view.Show(Side.Customer, c != null);
+                if (c == null) { view.editor.Close(); return; }
+                view.Win.Get<TextBlock>("CustName").Text = c.Name;
+                view.Win.Get<TextBlock>("CustMeta").Text = CustomerPanel.StatusOf(c) + ".";
+                view.Win.Get<Button>("CustDone").Content = c.Done.HasValue ? "Åbn igen" : "Færdig";
+                view.Win.Get<Button>("CustCopy").IsEnabled = CustomerPanel.CanCopy(c);
+                view.editor.Open(c, c.Note ?? "", t => app.Customers.SetNote(c, t, c.NoteToWord));
+                loading = true; noteWord.IsChecked = c.NoteToWord; loading = false;
+                NoteTools();
+                Cards.Show(c);
+            }
+            void NoteTools()
+            {
+                if (!Active) return;
+                view.Win.Get<TextBlock>("CustNoteHint").Show(note.Text == ""); noteWord.Show(note.Text != "");
+            }
+            void WriteNote(Customer c) { if (on != c) ShowCustomer(c); view.editor.Focus(); }
+
+            /// <summary>Ny eller rettet oplysning. Bagefter vises kunden igen.</summary>
+            void Ask(string name, Fact f)
+            {
+                Customer c = null;
+                view.Dialog(() => { c = FactDialog.Ask(app, null, name, f, null); return c != null; });
+                if (c == null) return;
+                open = null; context = null; Fill();
+                int at = list.Items.Cast<CustomerRow>().ToList().FindIndex(r => r.Fact == null && r.Customer == c);
+                if (at >= 0) { list.SelectedIndex = at; list.ScrollIntoView(list.SelectedItem); }
             }
 
             /// <summary>Sand, hvis tasten er brugt her.</summary>
@@ -994,17 +1185,9 @@ namespace SmartClipboard
 
     public sealed class MainView : ClipView
     {
-        readonly TextBlock heading, status;
-        readonly TextBox content;
-        readonly TextBlock paintedText;
-        readonly Border paintedBox;
-        readonly TextBlock meta;
-        readonly System.Windows.Shapes.Path icon;
-        readonly Border tile;
-        string painted;
-        bool hasPaint;
-        readonly Button copy, fav, edit, del, pause, shareIt;
-        readonly Grid detail;
+        readonly TextBlock status;
+        readonly DetailPane pane;
+        readonly Button pause;
         readonly CustomerPanel customers;
         readonly NotePanel notes;
         readonly RadioButton tabNote;
@@ -1012,28 +1195,14 @@ namespace SmartClipboard
 
         public MainView(App app) : base(app, "Main.xaml")
         {
-            heading = Win.Get<TextBlock>("Heading"); status = Win.Get<TextBlock>("Status"); content = Win.Get<TextBox>("Content");
-            paintedText = Win.Get<TextBlock>("Painted"); paintedBox = Win.Get<Border>("PaintedBox");
-            // Den farvede visning kan ikke markeres; et klik skifter til et almindeligt tekstfelt.
-            paintedBox.PreviewMouseLeftButtonUp += delegate { paintedBox.Show(false); content.Focus(); };
-            content.LostKeyboardFocus += (s, e) => { if (hasPaint && !(e.NewFocus is MenuItem) && !(e.NewFocus is ContextMenu)) paintedBox.Show(true); };
-            meta = Win.Get<TextBlock>("Meta"); icon = Win.Get<System.Windows.Shapes.Path>("Icon"); tile = Win.Get<Border>("Tile");
-            copy = Win.Get<Button>("Copy"); fav = Win.Get<Button>("Fav"); edit = Win.Get<Button>("Edit"); del = Win.Get<Button>("Delete");
-            pause = Win.Get<Button>("Pause"); detail = Win.Get<Grid>("Detail");
-            // Kortet følger indholdet, men lader altid plads til det, der står over og under.
-            SizeChangedEventHandler fit = delegate
-            {
-                double used = detail.Children.Cast<FrameworkElement>().Where(c => c != content && c != paintedBox && c.Visibility == Visibility.Visible).Sum(c => c.ActualHeight + c.Margin.Top + c.Margin.Bottom);
-                content.MaxHeight = paintedBox.MaxHeight = Math.Max(96, detail.ActualHeight - used - 4);
-            };
-            detail.SizeChanged += fit;
-            foreach (FrameworkElement c in detail.Children) if (c != content && c != paintedBox) c.SizeChanged += fit;
+            status = Win.Get<TextBlock>("Status"); pane = new DetailPane(Win);
+            pause = Win.Get<Button>("Pause"); Button copy = Win.Get<Button>("Copy"), fav = Win.Get<Button>("Fav"), edit = Win.Get<Button>("Edit"), del = Win.Get<Button>("Delete"), shareIt = Win.Get<Button>("ShareIt");
             Native.DarkFrame(Win, false);
             Win.Icon = App.WindowIcon;
             copy.Click += delegate { CopySelected(); };
             List.MouseDoubleClick += delegate { if (!JustCrossed) CopySelected(); };
             fav.Click += delegate { if (Selected != null) Star(Selected); };
-            shareIt = Win.Get<Button>("ShareIt"); shareIt.Click += delegate { if (Selected != null) ToShared(Selected); };
+            shareIt.Click += delegate { if (Selected != null) ToShared(Selected); };
             edit.Click += delegate { EditItem(Selected, null, Win); };
             del.Click += delegate { if (Selected != null) Delete(Selected); };
             pause.Click += delegate { App.SetPaused(!App.Paused); };
@@ -1162,46 +1331,7 @@ namespace SmartClipboard
 
         protected override void OnSelected(ClipItem it)
         {
-            detail.Visibility = it == null ? Visibility.Hidden : Visibility.Visible;
-            if (it == null) return;
-            heading.Text = !string.IsNullOrEmpty(it.Title) ? it.Title : it.Kind == Kind.Command ? ShellName(it.Shell) : Heading(it.Kind);
-            string body = it.Kind == Kind.Secret
-                ? "Indholdet ligner noget følsomt og vises derfor ikke. Du kan stadig kopiere det." + (it.Favorite ? "" : " Det glemmes efter 5 minutter.")
-                : it.Text;
-            icon.Data = Look.Icon(it.Kind); icon.Stroke = Look.Ink(it.Kind); tile.Background = Look.Tint(it.Kind);
-            int lines = it.Text.Split('\n').Length;
-            string size = it.Kind == Kind.Secret ? "" : lines > 1 ? ", " + lines + " linjer" : ", " + it.Text.Length + " tegn";
-            meta.Text = (string.IsNullOrEmpty(it.Title) ? "" : (it.Kind == Kind.Command ? ShellName(it.Shell) : Heading(it.Kind)) + ", ") + (string.IsNullOrEmpty(it.Title) ? "Brugt " : "brugt ") + it.Used.ToLocalTime().ToString("d. MMM 'kl.' HH:mm", new System.Globalization.CultureInfo("da-DK")) + size;
-            string key = it.Kind + it.Shell + it.Kept + body;
-            if (painted != key)
-            {
-                painted = key;
-                content.Text = body;
-                content.FontFamily = (FontFamily)Application.Current.Resources[it.Kind == Kind.Text || it.Kind == Kind.Secret ? "Ui" : "Mono"];
-                hasPaint = body.Length <= 8000 && (it.Kind == Kind.Command || it.Kind == Kind.Text && it.Kept && Fields.In(body).Count > 0);
-                paintedBox.Show(hasPaint);
-                paintedText.FontFamily = content.FontFamily;
-                if (hasPaint) Look.Paint(paintedText, body, it.Kind == Kind.Command ? it.Shell : "", it.Kept);
-            }
-            if (it.Shared != null) meta.Text = (it.Shared.Conflict ? "Konfliktkopi. Ret den ene, og slet den anden. " : "") + it.Shared.History;
-            fav.Content = it.Shared != null ? "Gem hos mig" : it.Favorite ? "Fjern favorit" : "Gør til favorit";
-            del.Content = it.Shared != null ? "Slet for alle" : "Slet";
-            edit.Content = it.Kept ? "Redigér" : "Gem kommando";
-            edit.Show(it.Kept || it.Kind == Kind.Command);
-            shareIt.Show(it.Shared == null && it.Kind != Kind.Secret);
-        }
-
-        static string ShellName(string s) { return s == CmdRef.Ps ? "PowerShell-kommando" : s == CmdRef.Cmd ? "CMD-kommando" : "Shell-kommando"; }
-
-        static string Heading(Kind k)
-        {
-            switch (k)
-            {
-                case Kind.Ip: return "IP-adresse"; case Kind.Mac: return "MAC-adresse"; case Kind.Url: return "Weblink";
-                case Kind.Email: return "Mailadresse"; case Kind.Domain: return "Domæne"; case Kind.Host: return "Computernavn";
-                case Kind.Path: return "Sti"; case Kind.Guid: return "GUID"; case Kind.Secret: return "Skjult indhold";
-                default: return "Tekst";
-            }
+            pane.Show(it);
         }
     }
 

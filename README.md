@@ -14,7 +14,8 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Enter | Indsætter i det program, du kom fra |
 | Ctrl + C | Kopierer uden at indsætte. Er der markeret tekst i et felt, kopieres kun den |
 | Ctrl + B | Lægger billedet på udklipsholderen til en kunde |
-| Ctrl + N | Går til Noter |
+| Ctrl + K | Ny kommando |
+| Ctrl + N | Går til Noter. Er du der allerede, oprettes en ny note |
 | Alt + K | Kører en PowerShell- eller CMD-kommando (se nedenfor) |
 | Ctrl + S | Gemmer linjen til Fælles |
 | Ctrl + D | Lægger linjen til en kunde (se nedenfor) |
@@ -86,7 +87,7 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 4. Vælg **Færdig**, når det er dokumenteret. Mappen slettes automatisk 30 dage efter.
 
 **Kunder i popuppen**
-- Fanen **Kunder** viser kundemapperne. Enter eller klik åbner en kunde, og Enter på en oplysning indsætter den. Esc går tilbage.
+- Fanen **Kunder** viser kundemapperne, og til højre ses den valgte kundes note og oplysninger. Enter eller dobbeltklik åbner kunden i listen, og Enter på en oplysning indsætter den. Esc går tilbage.
 - Søg på tværs med fx `bager printer`. Skjulte koder vises som prikker, men indsættes rigtigt. Selve koden kan ikke findes ved søgning.
 - **Ctrl + C** på en kunde kopierer hele mappen til Word.
 
@@ -104,7 +105,7 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 ## Noter
 - **Generelle noter** ligger på fanen **Noter**. Første linje bliver overskriften, og teksten gemmes, mens du skriver.
 - **Hurtig note:** åbn popuppen, tryk **Ctrl + N**, skriv noten, og tryk Enter. **Ctrl + Enter** gemmer en ny, også når søgningen rammer en eksisterende note.
-- I popuppen vises den valgte note i fuld længde under listen. Klik i den, eller tryk **Ctrl + E**, for at rette. Esc går tilbage til søgningen. Enter indsætter noten, og **Ctrl + O** åbner den i hovedvinduet.
+- I popuppen vises den valgte note i fuld længde til højre. Klik i den, eller tryk **Ctrl + E**, for at rette. Esc går tilbage til søgningen. Enter indsætter noten, og **Ctrl + O** åbner den i hovedvinduet.
 - **Noter om en kunde** skrives øverst på kunden i hovedvinduet eller med **Ctrl + E** på kunden i popuppen. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
 - Noter gemmes krypteret og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
 

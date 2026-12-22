@@ -1,5 +1,10 @@
 # Ændringer
 
+## 0.21.0
+- Hurtigvisningen har fået højre side som i hovedvinduet: kommandoer med farver, beskrivelse og knapper, hele noten og alle kundens oplysninger.
+- Opret kommandoer, favoritter, kunder og noter direkte fra hurtigvisningen. Ctrl + K er en ny kommando.
+- Fanerne i hovedvinduet står på én linje.
+
 ## 0.20.0
 - Play-ikon på en kommando, når musen holdes over den.
 - Lange scripts genkendes, kan hentes fra en fil, gemmes som fil og køres, også CMD-scripts.

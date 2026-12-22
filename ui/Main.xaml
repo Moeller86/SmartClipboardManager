@@ -2,7 +2,7 @@
         Title="Smart Clipboard" Width="1040" Height="660" MinWidth="820" MinHeight="440" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource Ui}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="46*" MinWidth="380"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="46*" MinWidth="400"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
     <DockPanel Margin="16,14,8,12">
       <Grid DockPanel.Dock="Top">
         <TextBox x:Name="Query" Padding="35,9,8,9" AutomationProperties.Name="Søg i historikken"/>
@@ -10,12 +10,12 @@
         <Path Data="M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.5,15.5 L20,20" Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Margin="8,0,0,0"/>
       </Grid>
       <WrapPanel DockPanel.Dock="Top" Margin="0,12,0,10">
-        <RadioButton x:Name="TabAll" Style="{StaticResource Tab}" Content="Historik" IsChecked="True"/>
-        <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Content="Favoritter"/>
-        <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Content="Kommandoer"/>
-        <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Content="Fælles"/>
-        <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Content="Kunder"/>
-        <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Content="Noter"/>
+        <RadioButton x:Name="TabAll" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Historik" IsChecked="True"/>
+        <RadioButton x:Name="TabFav" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Favoritter"/>
+        <RadioButton x:Name="TabCmd" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Kommandoer"/>
+        <RadioButton x:Name="TabShared" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Fælles"/>
+        <RadioButton x:Name="TabCust" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Kunder"/>
+        <RadioButton x:Name="TabNote" Style="{StaticResource Tab}" Padding="8,5" Margin="0" Content="Noter"/>
       </WrapPanel>
       <WrapPanel x:Name="NoteButtons" DockPanel.Dock="Bottom" Margin="0,10,0,-6" Visibility="Collapsed">
         <Button x:Name="NoteNew" Content="Ny note"/>
