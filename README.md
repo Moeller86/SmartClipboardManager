@@ -3,8 +3,8 @@
 Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og ingen administratorrettigheder; .NET Framework 4.8 følger med Windows 11.
 
 ## Kom i gang
-1. Læg `SmartClipboard.exe` et fast sted, fx `%LocalAppData%\Programs\SmartClipboard`.
-2. Start den. Programmet er ikke signeret, så SmartScreen kan advare første gang.
+1. Hent og kør `SmartClipboard.msi` under Releases. Den installerer kun for dig og kræver ikke administrator. Vil du ikke installere, kan du bruge `SmartClipboard.exe` alene.
+2. Hverken MSI-filen eller programmet er signeret, så SmartScreen kan advare første gang.
 3. Tryk **Ctrl + ½** for at åbne historikken. Genvejen kan ændres i Indstillinger.
 
 ## Taster i popuppen
@@ -114,6 +114,12 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - Uventede fejl noteres i `fejl.log` samme sted, uden kopieret tekst.
 - Resten slettes efter 24 timer. Favoritter og gemte kommandoer bliver.
 
+## Installation med MSI
+- Uden videre installeres programmet i `%LocalAppData%\Programs\Smart Clipboard` med genvej i startmenuen. Her virker **Søg efter opdatering** som ellers.
+- **Udrulning til alle, fx med Intune:** `msiexec /i SmartClipboard.msi ALLUSERS=1 MSIINSTALLPERUSER="" /qn`. Programmet ligger så i Program Files, og nye versioner skal rulles ud på samme måde.
+- **Udrulning til den enkelte bruger:** `msiexec /i SmartClipboard.msi /qn` i brugerens egen kontekst.
+- Afinstallation fjerner programmet, men lader dine data ligge i `%LocalAppData%\SmartClipboard`.
+
 ## Dine data og backup
 Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst til din Windows-bruger. Dør pc'en, er det væk, også selv om programfilen ligger i OneDrive.
 
@@ -136,6 +142,7 @@ Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst 
 ## Byg selv
 Åbn `SmartClipboard.csproj` i Visual Studio, eller kør `dotnet build -c Release` på Windows. XAML-filerne i `ui` indlæses ved start.
 
+- `installer` MSI-pakken og afprøvningen af den
 - `src\Detector.cs` genkender typer
 - `src\Actions.cs` handlinger
 - `src\CmdRef.cs` genkendelse, forklaring og onlineopslag af kommandoer

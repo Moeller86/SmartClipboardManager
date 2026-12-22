@@ -1,6 +1,7 @@
 # Ændringer
 
 ## 0.17.0
+- Installationsfil (MSI) med genvej i startmenuen. Installerer uden administrator eller kan rulles ud til alle.
 - Datamappe: gem kunder, billeder, noter, favoritter og kommandoer i en mappe, fx i OneDrive. Mappen er krypteret med din egen adgangskode og kan bruges på flere pc'er.
 
 ## 0.16.0
