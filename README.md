@@ -66,6 +66,11 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 - Programmet advarer, hvis teksten ligner en adgangskode, men fanger ikke alt. Brug felter som `{kode}`.
 - Se en fælles kommando igennem, før du kører den; en kollega kan have ændret den.
 
+## Hjælp til at skrive kommandoer og scripts
+- **Forslag, mens du skriver:** skriv fx `get-adu` i Indhold. **Tab** indsætter det øverste forslag, og pilene vælger et andet. Skriv `aduser` for at finde alle kommandoer om AD-brugere.
+- **Find kommando...** søger på, hvad du vil gøre, fx `giv adgang til kalender`. Øverst vises færdige kommandoer med felter som `{bruger}`, derefter resten af opslaget.
+- Alt ligger i programmet og virker uden net. Prøv altid en ny kommando af på noget ufarligt først.
+
 ## Kør en kommando
 **Kør...** (Alt + K) åbner en PowerShell- eller CMD-kommando i et nyt vindue, som bliver stående, så du kan se svaret.
 
@@ -172,6 +177,7 @@ Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst 
 - `src\Notes.cs` noter
 - `src\Vault.cs` datamappen: kryptering, fletning og synkronisering
 - `src\Qr.cs` QR-kode til mobilen
+- `src\Helper.cs` forslag og færdige kommandoer
 - `src\Runner.cs` kør kommandoer
 - `src\Pictures.cs` billeder og Word-formatet
 - `src\Shared.cs` den fælles mappe

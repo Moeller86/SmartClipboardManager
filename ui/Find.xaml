@@ -1,0 +1,27 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Find kommando" Width="700" Height="620" MinWidth="520" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource Ui}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <DockPanel Margin="20,16,20,12">
+    <Grid DockPanel.Dock="Top">
+      <TextBox x:Name="Query" AutomationProperties.Name="Hvad vil du gøre?"/>
+      <TextBlock x:Name="Hint" Text="Hvad vil du gøre? Fx giv adgang til kalender" FontSize="14" Foreground="{StaticResource Muted}" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    </Grid>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10,0,8">
+      <RadioButton x:Name="TypePs" Style="{StaticResource Tab}" Content="PowerShell" Focusable="False"/>
+      <RadioButton x:Name="TypeCmd" Style="{StaticResource Tab}" Content="CMD" Focusable="False"/>
+      <RadioButton x:Name="TypeOther" Style="{StaticResource Tab}" Content="Linux og andet" Focusable="False"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,-6,0">
+      <Button x:Name="Cancel" Style="{StaticResource Quiet}" Content="Annullér" IsCancel="True"/>
+      <Button x:Name="Ok" Content="Indsæt" Style="{StaticResource Primary}" IsDefault="True"/>
+    </StackPanel>
+    <TextBlock x:Name="About" DockPanel.Dock="Bottom" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="50" TextTrimming="CharacterEllipsis" Margin="2,8,0,0"/>
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Background="{StaticResource Panel}" Height="112" Margin="0,10,0,0">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><TextBlock x:Name="Preview" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="13" LineHeight="19" Margin="12,10,8,10"/></ScrollViewer>
+    </Border>
+    <Grid>
+      <ListBox x:Name="List" Focusable="False" ItemTemplate="{StaticResource HintRow}"/>
+      <TextBlock x:Name="Empty" Text="Ingen kommandoer fundet. Prøv færre eller andre ord, evt. på engelsk." Foreground="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
+  </DockPanel>
+</Window>

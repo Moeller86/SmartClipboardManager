@@ -25,3 +25,25 @@ $ae = [string][char]0xE6 + [char]0xF8 + [char]0xE5
 Check (Out-Of "#Requires -Version 5`nparam([string]`$Navn = 'x')`nfunction Get-Ting { param(`$a) `"[`$a]`" }`nGet-Ting `$Navn`n[int][char]'$($ae[0])'" 'ps') "[x]`n230" 'PowerShell: helt script fra fil'
 Check (Out-Of ((1..2000 | ForEach-Object { "`$x$_ = $_ # fyld op med tekst" }) -join "`n") 'ps') '' 'PowerShell: 2000 linjer'
 Check (Out-Of "@echo off`nsetlocal`nset N=0`n:igen`nset /a N+=1`nif %N% lss 3 goto igen`nfor %%i in (a b) do echo %%i %N%" 'cmd') "a 3`nb 3" 'CMD: helt script med label og for'
+
+# De færdige kommandoer: kan de læses af PowerShell, og findes parametrene?
+$checked = 0; $unknown = @()
+foreach ($h in [SmartClipboard.Finder]::All) {
+    if ($h.Shell -ne 'ps') { continue }
+    $values = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+    foreach ($f in [SmartClipboard.Fields]::In($h.Text)) { $values[$f.Name] = $(if ($f.Default) { $f.Default } elseif ($f.Name -match 'ip|gateway|dns') { '10.0.0.5' } else { 'Bo Hansen' }) }
+    $text = [SmartClipboard.Fields]::Fill($h.Text, 'ps', $values)
+    $tokens = $null; $errors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
+    if ($errors) { throw "FEJL i '$($h.Name)': $($errors[0].Message)`n$text" }
+    foreach ($c in $ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true)) {
+        $name = $c.GetCommandName(); $cmd = Get-Command $name -ErrorAction SilentlyContinue
+        if (-not $cmd) { $unknown += $name; continue }
+        foreach ($p in $c.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] }) {
+            $hit = $cmd.Parameters.Keys | Where-Object { $_ -like "$($p.ParameterName)*" }
+            if (-not $hit) { throw "FEJL i '$($h.Name)': $name har ikke parameteren -$($p.ParameterName)" }
+            $checked++
+        }
+    }
+}
+"ok: opskrifter, $checked parametre kontrolleret. Ikke installeret her: $(($unknown | Sort-Object -Unique) -join ', ')"

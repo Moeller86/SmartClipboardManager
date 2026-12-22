@@ -1,5 +1,9 @@
 # Ændringer
 
+## 0.23.0
+- Forslag til kommandoer, mens du skriver et script.
+- Find kommando: skriv på dansk, hvad du vil gøre, og få en færdig kommando.
+
 ## 0.22.0
 - Vis på mobil: viser tekst, links, noter og kundeoplysninger som en QR-kode, du scanner med mobilens kamera.
 

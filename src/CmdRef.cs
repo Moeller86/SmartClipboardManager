@@ -57,6 +57,15 @@ namespace SmartClipboard
             char want = shell == Ps ? 'P' : shell == Cmd ? 'C' : 'L';
             return l.FirstOrDefault(e => e.Type == want) ?? l[0];
         }
+        static readonly Dictionary<string, List<KeyValuePair<string, string>>> Lists = new Dictionary<string, List<KeyValuePair<string, string>>>();
+        /// <summary>Alle kommandoer af én slags med forklaring.</summary>
+        public static List<KeyValuePair<string, string>> All(string shell)
+        {
+            List<KeyValuePair<string, string>> l;
+            if (Lists.TryGetValue(shell, out l)) return l;
+            char want = shell == Ps ? 'P' : shell == Cmd ? 'C' : 'L';
+            return Lists[shell] = Ref.Value.Values.SelectMany(x => x).Where(e => e.Type == want && Regex.IsMatch(e.Name, @"^[A-Za-z][\w.\-]+\z")).Select(e => new KeyValuePair<string, string>(e.Name, e.Text)).OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList();
+        }
         static bool Has(string name, char type) { List<Entry> l; return Ref.Value.TryGetValue(name, out l) && l.Any(e => e.Type == type); }
 
         // ---------- Genkendelse ----------

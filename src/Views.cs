@@ -448,6 +448,20 @@ namespace SmartClipboard
                 catch (Exception ex) { info.Text = "Opslaget mislykkedes. " + ex.Message; }
                 finally { check(); }
             };
+            Completer.Attach(w, body, shell);
+            w.Get<Button>("Find").Click += delegate
+            {
+                var h = FindDialog.Ask(App, w, shell());
+                if (h == null) return;
+                chosen = true; types[h.Shell].IsChecked = true;
+                // På en ny linje, hvis markøren står i slutningen af noget.
+                string head = body.Text.Substring(0, body.CaretIndex);
+                string gap = h.Ready && head.Trim() != "" && !head.EndsWith("\n") ? Environment.NewLine : "";
+                int at = body.SelectionStart;
+                body.SelectedText = gap + h.Text; body.CaretIndex = at + gap.Length + h.Text.Length;
+                if (h.Ready && name.Text.Trim() == "" && head.Trim() == "") name.Text = h.Name;
+                check(); body.Focus();
+            };
             w.Get<Button>("FromFile").Click += delegate
             {
                 var d = new Microsoft.Win32.OpenFileDialog { Title = "Hent script", Filter = "Scripts og tekst|*.ps1;*.psm1;*.cmd;*.bat;*.sh;*.txt|Alle filer|*.*" };

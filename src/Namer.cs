@@ -215,6 +215,18 @@ namespace SmartClipboard
             @"^tar\s+-?\w*c|Pak filer i arkiv", @"^tar\s+-?\w*x|Pak arkiv ud", @"^ssh\s+(?:-\S+\s+)*(?:\S+@)?([\w.\-]+)|SSH til $1", @"^scp|Kopiér filer over SSH", @"^df\b|Vis diskplads", @"^du\b|Vis mappestørrelser", @"^docker\s+ps|Vis containere", @"^docker\s+logs|Vis containerlog", @"^docker\s+compose\s+up|Start containere", @"^docker\s+compose\s+down|Stop containere", @"^git\s+pull|Hent ændringer med Git", @"^git\s+push|Send ændringer med Git", @"^git\s+clone|Hent Git-projekt",
         }.Select(x => { int i = x.LastIndexOf('|'); return new[] { x.Substring(0, i).Replace(@"\|", "|"), x.Substring(i + 1) }; }).ToArray();
 
+        static readonly Dictionary<string, string> Known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Dansk navn på en cmdlet, vi kender, ellers null.</summary>
+        public static string Danish(string cmdlet)
+        {
+            string r, verb, noun;
+            if (Known.TryGetValue(cmdlet, out r)) return r;
+            int dash = cmdlet.IndexOf('-');
+            if (!Whole.TryGetValue(cmdlet, out r) && dash > 0 && Verbs.TryGetValue(cmdlet.Substring(0, dash), out verb) && Nouns.TryGetValue(cmdlet.Substring(dash + 1), out noun))
+                r = (verb + " " + noun.Split('/')[verb == "Vis" ? 1 : 0]).Replace("tjenesten", "tjeneste");
+            return Known[cmdlet] = r;
+        }
+
         /// <summary>Op til tre forslag, bedste først.</summary>
         public static List<string> Suggest(string text, string shell)
         {
