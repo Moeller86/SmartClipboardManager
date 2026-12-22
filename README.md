@@ -1,0 +1,133 @@
+# Smart Clipboard
+
+Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og ingen administratorrettigheder; .NET Framework 4.8 følger med Windows 11.
+
+## Kom i gang
+1. Læg `SmartClipboard.exe` et fast sted, fx `%LocalAppData%\Programs\SmartClipboard`.
+2. Start den. Programmet er ikke signeret, så SmartScreen kan advare første gang.
+3. Tryk **Ctrl + ½** for at åbne historikken. Genvejen kan ændres i Indstillinger.
+
+## Taster i popuppen
+| Tast | Gør |
+|---|---|
+| Skriv | Søger i tekst, navn og type (fx `ip`) |
+| Enter | Indsætter i det program, du kom fra |
+| Ctrl + C | Kopierer uden at indsætte. Er der markeret tekst i et felt, kopieres kun den |
+| Ctrl + B | Lægger billedet på udklipsholderen til en kunde |
+| Ctrl + D | Lægger linjen til en kunde (se nedenfor) |
+| Ctrl + T | Skriver teksten som tastetryk (se nedenfor) |
+| Højreklik | Alle valg for rækken: indsæt, kopiér, gem med navn og beskrivelse, handlinger og slet |
+| Alt + bogstav | Kører handlingen, der står på knappen |
+| Alt + F | Favorit til/fra |
+| Shift + Delete | Sletter |
+| Tab | Skifter mellem historik, favoritter, kommandoer og fælles |
+
+## Opdatering
+Programmet ser efter nye versioner på GitHub ved start og hver 6. time, henter dem i baggrunden og tager dem i brug ved næste start. **Opdatér** i hovedvinduet eller menuen ved uret gør det med det samme. Det kan slås fra i Indstillinger.
+
+Filen godtages kun fra dette lager, når kontrolsummen fra GitHub passer, og versionen er nyere. Ligger programmet et sted, du ikke må skrive, fx Program Files, opdaterer det ikke sig selv.
+
+## Kommandoer
+- Kopierede PowerShell-, CMD- og Linux-kommandoer genkendes automatisk. **Ny kommando** eller **Gem kommando** lægger dem under Kommandoer. De bliver kun favoritter, hvis du selv sætter stjernen.
+- Når du gemmer, foreslår programmet op til tre navne ud fra kommandoen. Klik på et for at bruge det. Det sker uden net, og adgangskoder tages ikke med i navnet.
+- **Forklar** bruger et indbygget opslag med ca. 14.000 kommandoer og virker uden net. Kendes kommandoen ikke, søges der online. **Gem som beskrivelse** gemmer forklaringen.
+- **Eksempler online** henter eksempler fra tldr-pages. **Dokumentation** åbner den officielle side i browseren.
+- Ved onlineopslag sendes kun kommandoens navn, aldrig parametre eller resten af teksten.
+- Programmet kører aldrig kommandoer. En gemt kommando indsættes uden afsluttende linjeskift. Består den af flere linjer, kan terminalen køre de første med det samme.
+- Beskrivelserne er på engelsk, og nogle AD- og Exchange-tekster er fra 2021-2022. Tjek dokumentationen, før du kører noget, der ændrer data.
+
+## Felter
+Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller gemt kommando. Når du bruger den, bliver du spurgt om værdierne og ser den færdige tekst, før den indsættes.
+
+- Samme felt må bruges flere gange; du bliver kun spurgt én gang.
+- Alle felter skal udfyldes. **Indsæt uændret** springer felterne over.
+- I kommandoer sættes anførselstegn automatisk, når værdien kræver det, fx `Bo Jensen` til `'Bo Jensen'`. Se altid den færdige kommando igennem.
+- Sidste værdi foreslås næste gang, indtil programmet lukkes. Felter med navne som `kode`, `password` eller `token` huskes ikke, og den færdige tekst kommer ikke i historikken.
+
+## Fælles: del med kolleger
+**Opsætning, én gang pr. person**
+1. Lav en mappe i SharePoint, og giv kollegerne adgang til at redigere.
+2. Åbn mappen i SharePoint, og vælg **Synkroniser**, så den findes på pc'en.
+3. Vælg mappen under **Indstillinger**, og skriv dit navn.
+4. Anbefales: Højreklik på mappen i Stifinder, og vælg **Behold altid på denne enhed**.
+
+**Brug**
+- Højreklik på en kommando eller tekst, og vælg **Del med kolleger**. Du deler en kopi; din egen ændres ikke.
+- Alle kan rette og slette. Man ser, hvem der har delt og sidst rettet. Slettede ting kan hentes fra SharePoints papirkurv, og tidligere udgaver ligger i versionshistorikken.
+- Retter to personer det samme, spørger programmet. Når ændringer først mødes i skyen, kan OneDrive lave en konfliktkopi; begge vises så.
+- Uden net bruges den seneste kopi, og du kan ikke dele, hvis mappen ikke kan nås.
+
+**Sikkerhed**
+- Filerne er almindelig læsbar tekst. Alle med adgang til mappen kan læse dem. Kundemapper deles ikke.
+- Programmet advarer, hvis teksten ligner en adgangskode, men fanger ikke alt. Brug felter som `{kode}`.
+- Se en fælles kommando igennem, før du kører den; en kollega kan have ændret den.
+
+## Kunder: midlertidig dokumentation
+Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
+
+1. Vælg en linje, og tryk **Ctrl + D**, eller højreklik og vælg **Læg til kunde**.
+2. Udfyld kunde, emne (fx Printer) og hvad det er (fx IP-adresse). Kunde og emne huskes til næste gang.
+3. Åbn fanen **Kunder** i hovedvinduet, og vælg **Kopiér til Word**. Hvert emne bliver en overskrift med en tabel under.
+4. Vælg **Færdig**, når det er dokumenteret. Mappen slettes automatisk 30 dage efter.
+
+**Billeder**
+- Tag et skærmklip med Win + Shift + S, åbn popuppen, og tryk **Ctrl + B**.
+- På fanen Kunder kan du også bruge **Ctrl + V**, **Nyt billede** eller trække filer ind.
+- Billederne gemmes krypteret og kommer med til Word under det rigtige emne. Store billeder formindskes til højst 2560 punkter, og skjulte data som GPS-position fjernes.
+
+**Godt at vide**
+- Koder vises skjult og gemmes krypteret, men **kommer med i klartekst**, når du kopierer til Word.
+- En kode, du lægger til en kunde, skjules også i historikken og glemmes der efter 5 minutter, medmindre du selv har gemt den.
+- Mapper udløber ikke, før de er markeret som dokumenteret. Efter en uge viser listen, at de venter.
+- Mapperne ligger kun på denne pc. De er til midlertidig brug og ikke en backup.
+
+## Skriv som tastetryk
+Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM og login-billeder.
+
+1. Vælg linjen, og tryk **Ctrl + T**, eller brug højreklik.
+2. Vælg tastaturet i den anden ende: **Som denne pc**, **Engelsk (US)** eller **Kun Windows-programmer**. Det sidste kan skrive alle tegn, men virker normalt ikke i konsoller.
+3. Klik dér, hvor teksten skal stå. Skrivningen begynder efter to sekunder. **Esc** stopper.
+
+- Skifter fokus til et andet vindue, stopper skrivningen med det samme.
+- Hvert linjeskift bliver til Enter. Programmet spørger først ved flere linjer og ved lange tekster.
+- Bliver tegn forkerte, er det næsten altid tastaturvalget. Mangler der tegn, så sæt pausen mellem tastetryk op i Indstillinger.
+- Vinduer der kører som administrator, kræver at Smart Clipboard også gør.
+- Prøv altid med ufarlig tekst først, især før adgangskoder.
+
+## Privatliv
+- Historikken ligger i `%LocalAppData%\SmartClipboard`, krypteret med Windows DPAPI til din bruger. Intet sendes ud af computeren, medmindre du selv vælger ping, DNS, RDP, SSH, et onlineopslag eller åbner et link.
+- Kopieringer, som en password manager har mærket som private, registreres ikke.
+- Tekst der ligner adgangskoder, CPR- eller kortnumre vises skjult, holdes kun i hukommelsen og glemmes efter 5 minutter. Genkendelsen er et kvalificeret gæt og fanger ikke alle adgangskoder. Gør du sådan en tekst til favorit, gemmes den krypteret.
+- Uventede fejl noteres i `fejl.log` samme sted, uden kopieret tekst.
+- Resten slettes efter 24 timer. Favoritter og gemte kommandoer bliver.
+
+## Begrænsninger
+- Kun tekst. Billeder, filer og formatering gemmes ikke.
+- Windows tillader ikke indsætning i programmer, der kører som administrator. Teksten ligger klar til Ctrl + V.
+
+## Byg selv
+Åbn `SmartClipboard.csproj` i Visual Studio, eller kør `dotnet build -c Release` på Windows. XAML-filerne i `ui` indlæses ved start.
+
+- `src\Detector.cs` genkender typer
+- `src\Actions.cs` handlinger
+- `src\CmdRef.cs` genkendelse, forklaring og onlineopslag af kommandoer
+- `src\Customers.cs`, `src\CustomerViews.cs` kundemapper
+- `src\Pictures.cs` billeder og Word-formatet
+- `src\Shared.cs` den fælles mappe
+- `src\Fields.cs` felter i gemte tekster
+- `src\Namer.cs` navneforslag
+- `src\Updater.cs` automatisk opdatering
+- `src\Store.cs` historik, favoritter, kryptering
+- `src\Native.cs` Win32
+- `src\Look.cs` ikoner, farver og syntaksfarvning
+- `src\Typer.cs` skriv som tastetryk
+- `src\Views.cs` popup, hovedvindue, indstillinger
+- `src\App.cs` opstart, ikon ved uret, genvejstast
+
+## Kilder
+Det indbyggede opslag (`ui\commands.gz`) er uddrag, forkortet og renset for formatering, fra Microsofts dokumentation (PowerShell-Docs, windows-powershell-docs, office-docs-powershell, windowsserverdocs) og tldr-pages (tldr-pages team og bidragydere). Begge er udgivet under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+## Udgiv en ny version
+1. Ret `<Version>` i `SmartClipboard.csproj` og versionen i `app.manifest`, og beskriv ændringerne øverst i `CHANGELOG.md`.
+2. Send et mærke, der passer til versionen: `git tag v0.13.0` og `git push origin v0.13.0`.
+3. GitHub bygger programmet og opretter udgivelsen. Passer mærke og version ikke sammen, stopper den.

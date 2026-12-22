@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace SmartClipboard
+{
+    /// <summary>Én oplysning, fx Printer / IP-adresse / 192.168.1.50.</summary>
+    [DataContract]
+    public sealed class Fact
+    {
+        [DataMember] public string Topic = "";
+        [DataMember] public string Label = "";
+        [DataMember] public string Value = "";
+        [DataMember] public bool Hidden;
+        [DataMember] public string Image;        // navnet på en krypteret billedfil, ellers null
+        [DataMember] public DateTime Added = DateTime.UtcNow;
+    }
+
+    [DataContract]
+    public sealed class Customer
+    {
+        [DataMember] public string Id = Guid.NewGuid().ToString("N");
+        [DataMember] public string Name = "";
+        [DataMember] public List<Fact> Facts = new List<Fact>();
+        [DataMember] public DateTime Started = DateTime.UtcNow;
+        [DataMember] public DateTime Used = DateTime.UtcNow;
+        [DataMember] public DateTime? Done;
+
+        public IEnumerable<IGrouping<string, Fact>> Topics
+        {
+            get { return Facts.GroupBy(f => f.Topic.Trim(), StringComparer.CurrentCultureIgnoreCase); }
+        }
+    }
+
+    /// <summary>Midlertidige kundemapper. Krypteret med Windows DPAPI som resten.</summary>
+    public sealed class CustomerStore
+    {
+        public const int KeepDoneDays = 30, RemindDays = 7;
+        readonly string file, pictures;
+        readonly List<Customer> all = new List<Customer>();
+        public event Action Changed;
+        public string LoadProblem { get; private set; }
+        public string LastTopic = "";
+
+        public CustomerStore(string folder)
+        {
+            file = Path.Combine(folder, "kunder.dat");
+            pictures = Path.Combine(folder, "kundebilleder");
+            if (!File.Exists(file)) return;
+            try { all.AddRange(Store.Decrypt<List<Customer>>(File.ReadAllBytes(file)).Where(c => c != null)); RemoveOrphans(); }
+            catch (Exception)
+            {
+                string bad = Path.Combine(folder, "kunder-ulaeselig-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".dat");
+                try { File.Move(file, bad); LoadProblem = "Kundemapperne kunne ikke læses. Filen er beholdt som " + Path.GetFileName(bad) + "."; }
+                catch (IOException) { LoadProblem = "Kundemapperne kunne ikke læses."; }
+            }
+        }
+
+        /// <summary>Åbne først, senest brugte øverst.</summary>
+        public IEnumerable<Customer> All { get { return all.OrderBy(c => c.Done.HasValue).ThenByDescending(c => c.Used); } }
+
+        public List<Customer> Search(string q)
+        {
+            const StringComparison C = StringComparison.CurrentCultureIgnoreCase;
+            var words = (q ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return All.Where(c => words.All(w => c.Name.IndexOf(w, C) >= 0 ||
+                c.Facts.Any(f => f.Topic.IndexOf(w, C) >= 0 || f.Label.IndexOf(w, C) >= 0 || !f.Hidden && f.Value.IndexOf(w, C) >= 0))).ToList();
+        }
+
+        public Customer Get(string name)
+        {
+            name = name.Trim();
+            var c = all.FirstOrDefault(x => x.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+            if (c == null) all.Add(c = new Customer { Name = name });
+            return c;
+        }
+
+        /// <summary>Tilføjer, eller retter/flytter en eksisterende oplysning.</summary>
+        public Customer Put(string customer, Fact f, Fact replaces)
+        {
+            var c = Get(customer);
+            var old = replaces == null ? null : all.FirstOrDefault(x => x.Facts.Contains(replaces));
+            if (old == c) c.Facts[c.Facts.IndexOf(replaces)] = f;
+            else { if (old != null) old.Facts.Remove(replaces); c.Facts.Add(f); }
+            c.Used = DateTime.UtcNow; c.Done = null; // nye oplysninger skal også dokumenteres
+            LastTopic = f.Topic;
+            Save();
+            return c;
+        }
+
+        public void Remove(Customer c, Fact f) { c.Facts.Remove(f); Save(); RemoveOrphans(); }
+        public void Remove(Customer c) { all.Remove(c); Save(); RemoveOrphans(); }
+
+        // ---------- Billeder: én krypteret fil pr. billede ----------
+
+        public string SaveImage(byte[] data)
+        {
+            Directory.CreateDirectory(pictures);
+            string id = Guid.NewGuid().ToString("N");
+            Store.WriteAtomic(Path.Combine(pictures, id + ".dat"), Store.EncryptBytes(data));
+            return id;
+        }
+        public byte[] LoadImage(string id)
+        {
+            try { return Store.DecryptBytes(File.ReadAllBytes(Path.Combine(pictures, Path.GetFileName(id) + ".dat"))); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.Cryptography.CryptographicException) { return null; }
+        }
+        /// <summary>Sletter billeder, som ingen kunde bruger mere. Kaldes kun, når listen er læst korrekt.</summary>
+        void RemoveOrphans()
+        {
+            if (!Directory.Exists(pictures)) return;
+            var used = new HashSet<string>(all.SelectMany(c => c.Facts).Where(f => f.Image != null).Select(f => f.Image));
+            foreach (string f in Directory.GetFiles(pictures))
+                if (!used.Contains(Path.GetFileNameWithoutExtension(f)))
+                    try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        public void ToggleDone(Customer c) { c.Done = c.Done.HasValue ? (DateTime?)null : DateTime.UtcNow; Save(); }
+
+        /// <summary>Bytter plads med naboen under samme emne.</summary>
+        public void Move(Customer c, Fact f, int by)
+        {
+            var same = c.Topics.First(g => g.Contains(f)).ToList();
+            int at = same.IndexOf(f) + by;
+            if (at < 0 || at >= same.Count) return;
+            int a = c.Facts.IndexOf(f), b = c.Facts.IndexOf(same[at]);
+            c.Facts[a] = same[at]; c.Facts[b] = f;
+            Save();
+        }
+
+        public void Purge()
+        {
+            if (all.RemoveAll(c => c.Done.HasValue && DateTime.UtcNow - c.Done.Value > TimeSpan.FromDays(KeepDoneDays)) > 0) { Save(); RemoveOrphans(); }
+        }
+
+        void Save()
+        {
+            Store.WriteAtomic(file, Store.Encrypt(all));
+            var e = Changed; if (e != null) e();
+        }
+
+        // ---------- Forslag i vinduet ----------
+
+        public static readonly string[] CommonTopics = { "Printer", "Netværk", "Wifi", "Server", "Firewall", "NAS", "Brugere", "Microsoft 365" };
+
+        public static readonly string[] PictureLabels = { "Skærmbillede", "Typeskilt", "Placering", "Rackskab", "Opsætning", "Kabling" };
+
+        public static string[] LabelsFor(Kind k, string value)
+        {
+            switch (k)
+            {
+                case Kind.Ip: return new[] { "IP-adresse", "Gateway", "WAN-IP", "DNS" };
+                case Kind.Mac: return new[] { "MAC-adresse" };
+                case Kind.Url: return new[] { "Adresse", "Login-side" };
+                case Kind.Email: return new[] { "Mail", "Brugernavn" };
+                case Kind.Domain: return new[] { "Domæne", "Navn" };
+                case Kind.Host: return new[] { "Computernavn", "Navn" };
+                case Kind.Path: return new[] { "Sti" };
+                case Kind.Guid: return new[] { "Tenant-id", "Id" };
+                case Kind.Secret: return new[] { "Adgangskode", "Kode", "Wifi-kode" };
+                case Kind.Command: return new[] { "Kommando" };
+                default:
+                    return value.Length > 60 ? new[] { "Note", "Beskrivelse" } : new[] { "Kode", "Brugernavn", "Serienummer", "Model", "Placering", "Note" };
+            }
+        }
+
+        // ---------- Til Word ----------
+
+        public static string ToText(Customer c)
+        {
+            var sb = new StringBuilder();
+            foreach (var g in c.Topics)
+            {
+                if (sb.Length > 0) sb.AppendLine();
+                sb.AppendLine(g.Key == "" ? "Andet" : g.Key);
+                foreach (var f in g) sb.AppendLine(f.Image != null ? "[Billede: " + f.Label + "]" : f.Label + ":\t" + f.Value);
+            }
+            return sb.ToString().TrimEnd();
+        }
+    }
+}

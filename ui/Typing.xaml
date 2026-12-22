@@ -1,0 +1,23 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Skriv som tastetryk" Width="470" Height="224" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        Background="{StaticResource Panel}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource Ui}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <DockPanel Margin="20,16,20,10">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,-6,0">
+      <Button x:Name="Cancel" Style="{StaticResource Quiet}" Content="Annullér" Focusable="False"/>
+      <Button x:Name="Go" Style="{StaticResource Primary}" Content="Fortsæt" Focusable="False"/>
+    </StackPanel>
+    <StackPanel>
+      <TextBlock x:Name="State" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Preview" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+      <TextBlock x:Name="Warn" FontSize="13" Foreground="{StaticResource Amber}" TextWrapping="Wrap" MaxHeight="54" Margin="0,8,0,0"/>
+      <StackPanel x:Name="Layouts" Margin="0,12,0,0">
+        <TextBlock Text="Tastatur i den anden ende" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
+        <StackPanel Orientation="Horizontal" Margin="-1,0,0,0">
+          <RadioButton x:Name="LayLocal" Style="{StaticResource Tab}" Content="Som denne pc" Focusable="False"/>
+          <RadioButton x:Name="LayUs" Style="{StaticResource Tab}" Content="Engelsk (US)" Focusable="False"/>
+          <RadioButton x:Name="LayUnicode" Style="{StaticResource Tab}" Content="Kun Windows-programmer" Focusable="False"/>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

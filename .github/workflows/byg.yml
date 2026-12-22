@@ -1,0 +1,52 @@
+name: Byg
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  byg:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Byg
+        run: dotnet build SmartClipboard.csproj -c Release
+
+      - name: Tjek programfilen
+        run: |
+          $exe = 'bin/Release/net48/SmartClipboard.exe'
+          $have = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $exe)).Version.ToString(3)
+          $want = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
+          if ($have -ne $want) { throw "Filen er version $have, men projektet siger $want" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$want") { throw "Mærket $env:GITHUB_REF_NAME passer ikke til version $want" }
+          # Programmet skal kunne starte og blive kørende uden fejl.
+          $p = Start-Process $exe -ArgumentList '--tray' -PassThru
+          Start-Sleep 12
+          $log = "$env:LOCALAPPDATA/SmartClipboard/fejl.log"
+          if (Test-Path $log) { Get-Content $log; throw 'Programmet skrev fejl i loggen' }
+          if ($p.HasExited) { throw "Programmet lukkede med kode $($p.ExitCode)" }
+          Stop-Process $p
+          "Version $have er i orden, $((Get-Item $exe).Length) bytes"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartClipboard
+          path: bin/Release/net48/SmartClipboard.exe
+
+      - name: Udgiv
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $m = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## $([regex]::Escape($v))\s*$(.*?)(?=^## |\z)")
+          Set-Content noter.md ($m.Success ? $m.Groups[1].Value.Trim() : "Version $v")
+          gh release create $env:GITHUB_REF_NAME bin/Release/net48/SmartClipboard.exe --title "Smart Clipboard $v" --notes-file noter.md
