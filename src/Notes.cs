@@ -39,12 +39,15 @@ namespace SmartClipboard
         /// <summary>Der er noget, som skal gemmes med Flush.</summary>
         public event Action Pending;
         public string LoadProblem { get; private set; }
+        public bool Loaded { get; private set; }
+        /// <summary>Noterne er ændret fra en anden pc.</summary>
+        public event Action Replaced;
 
         public NoteStore(string folder)
         {
             file = Path.Combine(folder, "noter.dat");
             if (!File.Exists(file)) return;
-            try { all.AddRange(Store.Decrypt<List<Note>>(File.ReadAllBytes(file)).Where(n => n != null && n.Text != null)); }
+            try { all.AddRange(Store.Decrypt<List<Note>>(File.ReadAllBytes(file)).Where(n => n != null && n.Text != null)); Loaded = true; }
             catch (Exception)
             {
                 string bad = Path.Combine(folder, "noter-ulaeselig-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".dat");
@@ -63,6 +66,25 @@ namespace SmartClipboard
         public void Set(Note n, string text) { if (n.Text == text) return; n.Text = text; n.Changed = DateTime.UtcNow; Touch(); }
         public void Remove(Note n) { if (all.Remove(n)) Touch(); }
         public void DropEmpty(Note except) { if (all.RemoveAll(n => n != except && n.Empty) > 0) Touch(); }
+
+        public List<Note> Snapshot() { return Store.FromJson<List<Note>>(Store.ToJson(all.Where(n => !n.Empty).ToList())); }
+        /// <summary>Sætter alle noter. Dem, der findes, rettes på stedet. En ny, tom note, der er ved at blive skrevet, bliver.</summary>
+        public void Replace(List<Note> to)
+        {
+            if (Merge.J(Snapshot()) == Merge.J(to)) return;
+            var next = to.Select(n =>
+            {
+                var o = all.FirstOrDefault(x => x.Id == n.Id);
+                if (o == null) return n;
+                o.Text = n.Text; o.Created = n.Created; o.Changed = n.Changed;
+                return o;
+            }).ToList();
+            next.AddRange(all.Where(n => n.Empty && !next.Contains(n)));
+            all.Clear(); all.AddRange(next);
+            Touch();
+            var r = Replaced; if (r != null) r();
+        }
+        public bool Has(Note n) { return all.Contains(n); }
 
         void Touch() { dirty = true; var p = Pending; if (p != null) p(); }
         public void Flush()
@@ -122,6 +144,13 @@ namespace SmartClipboard
                 relist.Stop(); relist.Start();
             };
             relist.Tick += delegate { relist.Stop(); if (Active && query.Text == "") Fill(open); }; // under en søgning skal noten ikke forsvinde, mens den rettes
+            app.Notes.Replaced += delegate
+            {
+                if (open != null && !app.Notes.Has(open)) open = null;
+                if (!Active) { if (open == null) Load(null); return; }
+                if (open != null && text.Text != open.Text) { int at = text.CaretIndex; loading = true; text.Text = open.Text; loading = false; text.CaretIndex = Math.Min(at, open.Text.Length); }
+                Refresh(open);
+            };
             win.Get<Button>("NoteNew").Click += delegate { New(); };
             win.Get<Button>("NoteCopy").Click += delegate { if (open != null && !open.Empty) flash(app.Copy(open.Text, false) ? "Note kopieret" : "Kunne ikke kopiere. Prøv igen."); };
             win.Get<Button>("NoteDelete").Click += delegate
@@ -150,7 +179,7 @@ namespace SmartClipboard
         {
             Fill(select ?? open);
             var r = list.SelectedItem as NoteRow;
-            if (r == null || r.Item != open) Load(r == null ? null : r.Item);
+            if (r == null || r.Item != open || text.Text != open.Text) Load(r == null ? null : r.Item);
             detail.Visibility = open == null ? Visibility.Hidden : Visibility.Visible;
         }
 

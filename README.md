@@ -85,14 +85,14 @@ Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
 - Koder vises skjult og gemmes krypteret, men **kommer med i klartekst**, når du kopierer til Word.
 - En kode, du lægger til en kunde, skjules også i historikken og glemmes der efter 5 minutter, medmindre du selv har gemt den.
 - Mapper udløber ikke, før de er markeret som dokumenteret. Efter en uge viser listen, at de venter.
-- Mapperne ligger kun på denne pc. De er til midlertidig brug og ikke en backup.
+- Mapperne ligger på denne pc og i din datamappe, hvis du har valgt en.
 
 ## Noter
 - **Generelle noter** ligger på fanen **Noter**. Første linje bliver overskriften, og teksten gemmes, mens du skriver.
 - **Hurtig note:** åbn popuppen, tryk **Ctrl + N**, skriv noten, og tryk Enter. **Ctrl + Enter** gemmer en ny, også når søgningen rammer en eksisterende note.
 - I popuppen indsætter Enter den valgte note, og **Ctrl + E** åbner den til rettelse.
 - **Noter om en kunde** skrives øverst på kunden i hovedvinduet. De er til dig selv og kommer kun med til Word, hvis du sætter flueben ved **Tag noten med til Word**. Kundens note slettes sammen med mappen.
-- Noter gemmes krypteret på denne pc og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
+- Noter gemmes krypteret og udløber ikke. De skjules ikke på skærmen, så læg koder på en kunde i stedet.
 
 ## Skriv som tastetryk
 Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM og login-billeder.
@@ -115,10 +115,19 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - Resten slettes efter 24 timer. Favoritter og gemte kommandoer bliver.
 
 ## Dine data og backup
-- Alt ligger i `%LocalAppData%\SmartClipboard` på denne pc. **Mappen kommer ikke med i OneDrive**, heller ikke hvis programfilen ligger der.
-- Data er låst til din Windows-bruger på denne pc. En kopi af mappen kan derfor ikke åbnes på en anden pc.
-- Dør disken, eller geninstalleres Windows, er historik, noter og kundemapper væk. Det, der ligger i den fælles mappe, er der stadig.
-- Læg helst programmet i en lokal mappe, så to pc'er ikke opdaterer den samme fil.
+Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst til din Windows-bruger. Dør pc'en, er det væk, også selv om programfilen ligger i OneDrive.
+
+**Datamappe**
+1. Åbn **Indstillinger**, vælg **Datamappe...**, og vælg en mappe, fx din OneDrive. Den skal kun være din egen.
+2. Vælg en adgangskode, og gem den i din password manager. Uden den kan ingen åbne mappen på en ny pc.
+3. På en ny pc vælger du den samme mappe og skriver koden. Så hentes det hele.
+
+- Med kommer kunder, billeder, noter, favoritter og gemte kommandoer. Historikken og indstillingerne bliver på pc'en.
+- Pc'en har altid sin egen kopi, så alt virker uden net. Ændringer lægges i mappen efter få sekunder, og nyt fra andre pc'er hentes hvert halve minut.
+- Retter to pc'er det samme, beholdes begge udgaver.
+- Filerne er krypteret med AES-256 og kontrolleret med HMAC. Nøglen låses med adgangskoden (PBKDF2-SHA512).
+- Datamappen beskytter ikke mod, at du selv sletter noget: sletningen følger med. Brug versionshistorikken i OneDrive til at gå tilbage.
+- Læg helst selve programmet i en lokal mappe, så to pc'er ikke opdaterer den samme fil.
 
 ## Begrænsninger
 - Kun tekst. Billeder, filer og formatering gemmes ikke.
@@ -132,6 +141,7 @@ Til steder hvor Ctrl + V ikke virker, fx konsoller til virtuelle maskiner, KVM o
 - `src\CmdRef.cs` genkendelse, forklaring og onlineopslag af kommandoer
 - `src\Customers.cs`, `src\CustomerViews.cs` kundemapper
 - `src\Notes.cs` noter
+- `src\Vault.cs` datamappen: kryptering, fletning og synkronisering
 - `src\Pictures.cs` billeder og Word-formatet
 - `src\Shared.cs` den fælles mappe
 - `src\Fields.cs` felter i gemte tekster

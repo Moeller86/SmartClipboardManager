@@ -20,6 +20,7 @@ namespace SmartClipboard
         public Store Store { get; private set; }
         public CustomerStore Customers { get; private set; }
         public NoteStore Notes { get; private set; }
+        public Vault Vault { get; private set; }
         public SharedStore Shared { get; private set; }
         public bool Paused { get; private set; }
         public bool Exiting { get; private set; }
@@ -62,6 +63,7 @@ namespace SmartClipboard
             Store = new Store(data);
             Customers = new CustomerStore(data);
             Notes = new NoteStore(data);
+            Vault = new Vault(data, Store, Customers, Notes);
             Shared = new SharedStore(data, () => Store.Cfg.SharedFolder, () => Store.Cfg.MyName);
             try { Customers.Purge(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             if (Store.Cfg.HotVk == 0) Native.DefaultHotkey(Store.Cfg);
@@ -84,7 +86,7 @@ namespace SmartClipboard
             Customers.Pending += delegate { saveTimer.Stop(); saveTimer.Start(); };
             Notes.Pending += delegate { saveTimer.Stop(); saveTimer.Start(); };
             minuteTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-            minuteTimer.Tick += delegate { Store.PurgeAndNotify(); try { Customers.Purge(); } catch (IOException) { } TrySave(); };
+            minuteTimer.Tick += delegate { Store.PurgeAndNotify(); try { Customers.Purge(); } catch (IOException) { } TrySave(); var t = Vault.Sync(); };
             minuteTimer.Start();
 
             // En uventet fejl må ikke lukke programmet. Loggen indeholder kun fejlens sted, aldrig kopieret tekst.
@@ -99,7 +101,7 @@ namespace SmartClipboard
 
             RefreshAutostartPath();
             SessionEnding += delegate { TrySave(); };
-            Exit += delegate { TrySave(); tray.Visible = false; tray.Dispose(); Native.RemoveClipboardFormatListener(hub.Handle); UnbindHotkey(); };
+            Exit += delegate { TrySave(); Vault.Finish(); tray.Visible = false; tray.Dispose(); Native.RemoveClipboardFormatListener(hub.Handle); UnbindHotkey(); };
 
             ThreadPool.RegisterWaitForSingleObject(wake, delegate { Dispatcher.BeginInvoke(new Action(() => main.Open())); }, null, -1, false);
 
@@ -110,6 +112,8 @@ namespace SmartClipboard
             if (!hidden) main.Open();
 
             Updater.CleanUp(data);
+            Vault.Changed += delegate { StatusChanged(); };
+            var first = Vault.Sync();
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--opdateret") >= 0) Balloon("Opdateret til version " + Updater.Current + ".", false);
         }
 

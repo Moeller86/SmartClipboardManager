@@ -976,6 +976,7 @@ namespace SmartClipboard
             pause.Content = App.Paused ? "Fortsæt" : "Pause";
             status.Foreground = (Brush)Application.Current.Resources[App.Paused || App.HotkeyProblem ? "Amber" : "Muted"];
             if (!App.Paused && !App.HotkeyProblem && App.Shared.Problem != null && Showing == Filter.Shared) { status.Text = App.Shared.Problem; return; }
+            if (!App.Paused && !App.HotkeyProblem && App.Vault.Problem != null) { status.Text = App.Vault.Problem; status.Foreground = (Brush)Application.Current.Resources["Amber"]; return; }
             status.Text = App.Paused ? "Pause: nye kopieringer gemmes ikke"
                 : App.HotkeyProblem ? App.HotkeyText + " er optaget af et andet program"
                 : "Åbn hurtigt med " + App.HotkeyText;
@@ -1108,6 +1109,9 @@ namespace SmartClipboard
                 mods = m; vk = (uint)KeyInterop.VirtualKeyFromKey(k);
                 hot.Text = Native.HotkeyName(mods, vk);
             };
+            Action vault = () => w.Get<TextBlock>("VaultState").Text = app.Vault.Problem ?? (app.Vault.On ? app.Vault.Folder : "Kun på denne pc. Går den i stykker, er de væk.");
+            vault();
+            w.Get<Button>("VaultOpen").Click += delegate { VaultDialog.Open(app, w); vault(); };
             w.Get<Button>("Pick").Click += delegate
             {
                 using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Vælg en SharePoint-mappe, som OneDrive synkroniserer på denne pc.", ShowNewFolderButton = true })

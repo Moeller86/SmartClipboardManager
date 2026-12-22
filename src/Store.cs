@@ -112,6 +112,8 @@ namespace SmartClipboard
         public bool Dirty { get; private set; }
         /// <summary>Sat hvis historikken ikke kunne læses ved start.</summary>
         public string LoadProblem { get; private set; }
+        /// <summary>Sand hvis der var en fil, og den kunne læses. Ellers må tomt ikke forstås som slettet.</summary>
+        public bool Loaded { get; private set; }
 
         public Store(string folder)
         {
@@ -175,6 +177,24 @@ namespace SmartClipboard
 
         public void ToggleFavorite(ClipItem it) { it.Favorite = !it.Favorite; it.Used = DateTime.UtcNow; Touch(); }
         public void Remove(ClipItem it) { items.Remove(it); Touch(); }
+        // ---------- Til datamappen ----------
+
+        /// <summary>Kopi af det gemte, uden historikken.</summary>
+        public List<ClipItem> Snapshot() { return FromJson<List<ClipItem>>(ToJson(items.Where(i => i.Kept).ToList())); }
+        /// <summary>Sætter det gemte. Rækker, der findes i forvejen, rettes på stedet, så vinduerne ikke mister dem.</summary>
+        public void Replace(List<ClipItem> kept)
+        {
+            if (Merge.J(Snapshot()) == Merge.J(kept)) return;
+            var ids = new HashSet<string>(kept.Select(k => k.Id)); var texts = new HashSet<string>(kept.Select(k => k.Text));
+            items.RemoveAll(i => !ids.Contains(i.Id) && (i.Kept || texts.Contains(i.Text)));
+            foreach (var k in kept)
+            {
+                var i = items.FirstOrDefault(x => x.Id == k.Id);
+                if (i == null) { items.Add(k); continue; }
+                i.Text = k.Text; i.Title = k.Title; i.Note = k.Note; i.Shell = k.Shell; i.Kind = k.Kind; i.Favorite = k.Favorite; i.Saved = k.Saved; i.Used = k.Used;
+            }
+            Touch();
+        }
         public void ClearHistory() { items.RemoveAll(i => !i.Kept); Touch(); }
 
         /// <summary>Fjerner det udløbne og alt over grænsen. Det gemte røres ikke.</summary>
@@ -203,6 +223,7 @@ namespace SmartClipboard
                 var plain = ProtectedData.Unprotect(File.ReadAllBytes(dataFile), Salt, DataProtectionScope.CurrentUser);
                 items.AddRange(Read<List<ClipItem>>(plain).Where(i => i != null && !string.IsNullOrEmpty(i.Text)));
                 if (Purge()) Dirty = true;
+                Loaded = true;
             }
             catch (Exception)
             {

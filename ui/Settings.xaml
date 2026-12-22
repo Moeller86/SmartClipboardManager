@@ -23,6 +23,13 @@
       <Button x:Name="Pick" DockPanel.Dock="Right" Content="Vælg..." Margin="8,0,0,0" Padding="12,8"/>
       <TextBox x:Name="Share" AutomationProperties.Name="Fælles mappe"/>
     </DockPanel>
+    <DockPanel Margin="0,16,0,0">
+      <Button x:Name="VaultOpen" DockPanel.Dock="Right" Content="Datamappe..." Margin="12,0,0,0" Padding="12,8" VerticalAlignment="Center"/>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="Dine kunder, noter og gemte ting" FontSize="13"/>
+        <TextBlock x:Name="VaultState" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+      </StackPanel>
+    </DockPanel>
     <CheckBox x:Name="Auto" Margin="0,18,0,0" Content="Start sammen med Windows"/>
     <CheckBox x:Name="Secrets" Margin="0,14,0,0">
       <TextBlock TextWrapping="Wrap">Husk adgangskoder, CPR- og kortnumre i 5 minutter. De vises skjult og skrives ikke til disken. Slå fra for aldrig at registrere dem.</TextBlock>

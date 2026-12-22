@@ -1,0 +1,39 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Datamappe" Width="520" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource Ui}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <StackPanel Margin="24,20,24,14">
+    <TextBlock FontSize="13" TextWrapping="Wrap" LineHeight="19">Gem kunder, billeder, noter, favoritter og kommandoer i en mappe, fx i OneDrive. Så er de der stadig, hvis pc'en går i stykker, og kan bruges på flere pc'er. Den almindelige historik bliver på pc'en.</TextBlock>
+    <StackPanel x:Name="Setup">
+      <TextBlock Text="Mappe" FontSize="13" Margin="0,16,0,5"/>
+      <DockPanel>
+        <Button x:Name="Pick" DockPanel.Dock="Right" Content="Vælg..." Margin="8,0,0,0" Padding="12,8"/>
+        <TextBox x:Name="Folder" AutomationProperties.Name="Mappe"/>
+      </DockPanel>
+      <TextBlock x:Name="Found" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,6,0,0"/>
+      <TextBlock x:Name="PwTitle" FontSize="13" Margin="0,14,0,5"/>
+      <PasswordBox x:Name="Pw" AutomationProperties.Name="Adgangskode"/>
+      <StackPanel x:Name="Repeat">
+        <TextBlock Text="Gentag adgangskoden" FontSize="13" Margin="0,14,0,5"/>
+        <PasswordBox x:Name="Pw2" AutomationProperties.Name="Gentag adgangskoden"/>
+        <TextBlock Foreground="{StaticResource Amber}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0">Gem koden i din password manager. Uden den kan ingen åbne mappen på en ny pc, heller ikke dig.</TextBlock>
+      </StackPanel>
+    </StackPanel>
+    <StackPanel x:Name="Running">
+      <Border Style="{StaticResource Card}" Background="{StaticResource Panel}" Padding="14,11" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock x:Name="Where" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock x:Name="State" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <TextBlock x:Name="Error" Foreground="{StaticResource Amber}" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
+    <DockPanel Margin="0,20,-6,0">
+      <Button x:Name="Off" DockPanel.Dock="Left" Style="{StaticResource Quiet}" Content="Stop"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="Now" Content="Gem nu"/>
+        <Button x:Name="Cancel" Style="{StaticResource Quiet}" Content="Annullér" IsCancel="True"/>
+        <Button x:Name="Ok" Style="{StaticResource Primary}" IsDefault="True"/>
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Window>

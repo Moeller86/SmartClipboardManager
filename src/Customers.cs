@@ -46,6 +46,7 @@ namespace SmartClipboard
         readonly List<Customer> all = new List<Customer>();
         public event Action Changed;
         public string LoadProblem { get; private set; }
+        public bool Loaded { get; private set; }
         public string LastTopic = "";
 
         public CustomerStore(string folder)
@@ -53,7 +54,7 @@ namespace SmartClipboard
             file = Path.Combine(folder, "kunder.dat");
             pictures = Path.Combine(folder, "kundebilleder");
             if (!File.Exists(file)) return;
-            try { all.AddRange(Store.Decrypt<List<Customer>>(File.ReadAllBytes(file)).Where(c => c != null)); RemoveOrphans(); }
+            try { all.AddRange(Store.Decrypt<List<Customer>>(File.ReadAllBytes(file)).Where(c => c != null)); RemoveOrphans(); Loaded = true; }
             catch (Exception)
             {
                 string bad = Path.Combine(folder, "kunder-ulaeselig-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".dat");
@@ -152,6 +153,38 @@ namespace SmartClipboard
             try { return Store.DecryptBytes(File.ReadAllBytes(Path.Combine(pictures, Path.GetFileName(id) + ".dat"))); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.Cryptography.CryptographicException) { return null; }
         }
+        // ---------- Til datamappen ----------
+
+        public List<Customer> Snapshot() { return Store.FromJson<List<Customer>>(Store.ToJson(all)); }
+        /// <summary>Sætter alle kunder. Dem, der findes i forvejen, rettes på stedet, så et åbent vindue ikke mister dem.</summary>
+        public void Replace(List<Customer> to)
+        {
+            if (Merge.J(all) == Merge.J(to)) return;
+            var next = new List<Customer>();
+            foreach (var n in to)
+            {
+                var c = all.FirstOrDefault(x => x.Id == n.Id);
+                if (c == null) { next.Add(n); continue; }
+                var facts = new List<Fact>();
+                foreach (var f in n.Facts)
+                {
+                    var o = c.Facts.FirstOrDefault(x => Merge.SameFact(x, f) && !facts.Contains(x));
+                    if (o == null) { facts.Add(f); continue; }
+                    o.Topic = f.Topic; o.Label = f.Label; o.Value = f.Value; o.Hidden = f.Hidden; o.Image = f.Image;
+                    facts.Add(o);
+                }
+                c.Name = n.Name; c.Facts = facts; c.Started = n.Started; c.Used = n.Used; c.Done = n.Done; c.Note = n.Note; c.NoteToWord = n.NoteToWord;
+                next.Add(c);
+            }
+            all.Clear(); all.AddRange(next);
+            Save(); RemoveOrphans();
+        }
+        public bool HasImage(string id) { return File.Exists(Path.Combine(pictures, id + ".dat")); }
+        public void PutImage(string id, byte[] data) { Directory.CreateDirectory(pictures); Store.WriteAtomic(Path.Combine(pictures, id + ".dat"), Store.EncryptBytes(data)); }
+        /// <summary>Der er hentet billeder i baggrunden, som skal vises.</summary>
+        public volatile bool ImagesArrived;
+        public void ShowImages() { if (!ImagesArrived) return; ImagesArrived = false; var e = Changed; if (e != null) e(); }
+
         /// <summary>Sletter billeder, som ingen kunde bruger mere. Kaldes kun, når listen er læst korrekt.</summary>
         void RemoveOrphans()
         {
