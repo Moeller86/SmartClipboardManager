@@ -84,7 +84,7 @@ namespace SmartClipboard
         }
 
         /// <summary>Spørger efter værdierne. Returnerer null hvis brugeren fortryder.</summary>
-        public static string Ask(ClipItem it, Window owner, bool insert, out bool secret)
+        public static string Ask(ClipItem it, Window owner, bool insert, out bool secret, string verb = null)
         {
             secret = false;
             string text = it.Insert, shell = it.Kind == Kind.Command ? it.Shell : "";
@@ -95,7 +95,8 @@ namespace SmartClipboard
             w.Height = Math.Min(660, 236 + 66 * fields.Count);
             var list = w.Get<StackPanel>("List"); var preview = w.Get<TextBlock>("Preview"); var ok = w.Get<Button>("Ok");
             ok.Content = insert ? "Indsæt" : "Kopiér";
-            w.Get<Button>("Raw").Content = insert ? "Indsæt uændret" : "Kopiér uændret";
+            if (verb != null) ok.Content = verb;
+            w.Get<Button>("Raw").Content = verb != null ? "Brug uændret" : insert ? "Indsæt uændret" : "Kopiér uændret";
 
             var boxes = new Dictionary<string, TextBox>(StringComparer.CurrentCultureIgnoreCase);
             Func<Dictionary<string, string>> values = () => boxes.ToDictionary(b => b.Key, b => b.Value.Text.Trim(), StringComparer.CurrentCultureIgnoreCase);

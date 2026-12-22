@@ -1,5 +1,9 @@
 # Ændringer
 
+## 0.19.0
+- Kør en PowerShell- eller CMD-kommando i et nyt vindue, også som administrator. Kommandoen vises først, og der advares ved risikable kommandoer.
+- Fanen Fælles vises altid i hurtigvisningen, og Ctrl + S gemmer en linje til Fælles.
+
 ## 0.18.0
 - Noter vises i fuld længde i hurtigvisningen og kan rettes der. Det gælder også noten på en kunde.
 

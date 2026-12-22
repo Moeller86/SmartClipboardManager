@@ -119,6 +119,7 @@
         <WrapPanel Grid.Row="3" Margin="0,14,-6,0">
           <Button x:Name="Copy" Style="{StaticResource Primary}" Content="Kopiér"/>
           <Button x:Name="Fav" Content="Gør til favorit"/>
+          <Button x:Name="ShareIt" Content="Gem til Fælles"/>
           <Button x:Name="Edit" Style="{StaticResource Quiet}" Content="Redigér"/>
           <Button x:Name="Delete" Style="{StaticResource Quiet}" Content="Slet"/>
         </WrapPanel>

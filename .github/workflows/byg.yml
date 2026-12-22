@@ -37,6 +37,10 @@ jobs:
           Stop-Process $p
           "Version $have er i orden, $((Get-Item $exe).Length) bytes"
 
+      - name: Afprøv Kør
+        shell: powershell
+        run: ./installer/koer-test.ps1
+
       - name: Byg installationsfilen
         run: |
           $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version

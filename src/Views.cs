@@ -127,8 +127,8 @@ namespace SmartClipboard
             empty.Text = Query.Text.Length > 0 ? "Ingen match på \"" + Query.Text + "\"."
                 : TabFav.IsChecked == true ? "Ingen favoritter endnu. Gem en tekst, du ofte bruger, som favorit."
                 : Showing == Filter.Commands ? "Ingen gemte kommandoer endnu. Højreklik på en kommando, og vælg Gem kommando."
-                : Showing == Filter.Shared ? (!App.Shared.Configured ? "Vælg en fælles mappe i Indstillinger. Så kan du og dine kolleger dele kommandoer og tekster."
-                    : App.Shared.Problem ?? "Der er ikke delt noget endnu. Højreklik på en kommando eller tekst, og vælg Del med kolleger.")
+                : Showing == Filter.Shared ? (!App.Shared.Configured ? "Vælg en fælles mappe i Indstillinger, som er synkroniseret fra SharePoint. Så kan du og dine kolleger dele kommandoer og tekster."
+                    : App.Shared.Problem ?? "Der er ikke delt noget endnu. Markér noget i historikken, og tryk Ctrl + S.")
                 : "Kopiér en tekst med Ctrl + C, så dukker den op her.";
             ShowSelected();
         }
@@ -140,6 +140,7 @@ namespace SmartClipboard
             if (id != shownId) { run++; offered = null; Result.Show(false); Result.Text = ""; }
             shownId = id;
             current = it == null ? new List<ToolAction>() : Tools.For(it.Kind, it.Text, it.Shell, App.Store.Cfg);
+            if (it != null && Runner.Can(it.Kind, it.Shell)) current.Insert(0, new ToolAction { Key = 'K', Label = "Kør...", Launch = () => RunItem(it) });
             actions.Children.Clear();
             foreach (var a in current) AddButton(a);
             if (it != null && offered != null) OfferNote(it, offered);
@@ -177,6 +178,13 @@ namespace SmartClipboard
             secret = it.Kind == Kind.Secret;
             if (!it.Kept || secret || Fields.In(it.Insert).Count == 0) return it.Insert;
             return Fields.Ask(it, owner, insert, out secret);
+        }
+
+        void RunItem(ClipItem it)
+        {
+            string s = it.Insert;
+            if (it.Kept && Fields.In(s).Count > 0) { bool secret; s = Fields.Ask(it, DialogOwner, true, out secret, "Fortsæt"); }
+            if (s != null) Runner.Ask(App, DialogOwner, it, s);
         }
 
         protected ToolAction ByKey(char c) { return current.FirstOrDefault(a => a.Key == c); }
@@ -254,10 +262,24 @@ namespace SmartClipboard
                 MenuAdd(it.Kept ? "Redigér..." : cmd ? "Gem kommando med navn og beskrivelse..." : "Gem med navn og beskrivelse...", "", () => EditItem(it, null, DialogOwner));
             if (cmd) MenuAdd(it.Saved ? "Fjern fra Kommandoer" : "Gem kommando", "", () => App.Store.ToggleSaved(it));
             MenuAdd(it.Favorite ? "Fjern favorit" : "Gør til favorit", Shortcut("Alt+F", ""), () => Star(it));
-            if (it.Kind != Kind.Secret && App.Shared.Configured) MenuAdd("Del med kolleger...", "", () => EditItem(it, null, DialogOwner, true));
+            if (it.Kind != Kind.Secret) MenuAdd("Gem til Fælles...", "Ctrl+S", () => ToShared(it));
             MenuAdd("Læg til kunde...", "Ctrl+D", () => ToCustomer(it));
             if (it.Kind != Kind.Secret) MenuAdd("Gem som note", "", () => { App.Notes.Add(it.Text); ShowResult("Gemt under Noter."); });
             AddTools(it, "Slet");
+        }
+
+        /// <summary>Gemmer rækken i den fælles mappe. Er der ikke valgt en endnu, vælges den først.</summary>
+        protected void ToShared(ClipItem it)
+        {
+            if (it.Kind == Kind.Secret) { Tell("Teksten ligner en adgangskode og kan ikke gemmes i Fælles.", "Fælles"); return; }
+            if (it.Shared != null) return;
+            if (!App.Shared.Configured)
+            {
+                Tell("Vælg først den fælles mappe. Den skal være synkroniseret fra SharePoint til denne pc.", "Fælles");
+                App.OpenSettings();
+                if (!App.Shared.Configured) return;
+            }
+            EditItem(it, null, DialogOwner, true);
         }
 
         void AddTools(ClipItem it, string delete)
@@ -378,7 +400,7 @@ namespace SmartClipboard
                 fetch.Show(cmd); fetch.IsEnabled = ok.IsEnabled;
                 suggest(shell());
                 body.FontFamily = (FontFamily)Application.Current.Resources[cmd ? "Mono" : "Ui"];
-                w.Title = common ? (share ? "Del med kolleger" : "Redigér for alle") : (it == null ? "Ny " : it.Kept ? "Redigér " : "Gem ") + (cmd ? "kommando" : "favorit");
+                w.Title = common ? (share ? "Gem til Fælles" : "Redigér for alle") : (it == null ? "Ny " : it.Kept ? "Redigér " : "Gem ") + (cmd ? "kommando" : "favorit");
             };
             name.TextChanged += delegate { suggest(shell()); };
             body.TextChanged += delegate
@@ -402,7 +424,7 @@ namespace SmartClipboard
                 finally { check(); }
             };
             check();
-            if (common) ok.Content = share ? "Del" : "Gem for alle";
+            if (common) ok.Content = share ? "Gem til Fælles" : "Gem for alle";
             ok.Click += delegate
             {
                 if (common && SharedStore.MayContainPassword(body.Text + "\n" + note.Text) &&
@@ -457,16 +479,20 @@ namespace SmartClipboard
                 Query.Text += e.Text; Query.CaretIndex = Query.Text.Length; Query.Focus();
             };
             Win.PreviewKeyDown += OnKey;
+            TabShared.Checked += delegate { App.Shared.Scan(); };
+            Win.Get<StackPanel>("EmptyBox").MouseLeftButtonUp += delegate { if (NeedsFolder) ChooseFolder(); };
             List.MouseDoubleClick += delegate { if (Selected != null && !JustCrossed) Use(Selected, true); };
             Win.Closing += (s, e) => { if (!App.Exiting) { e.Cancel = true; Hide(); } };
         }
+
+        bool NeedsFolder { get { return Showing == Filter.Shared && !App.Shared.Configured; } }
+        void ChooseFolder() { Hide(); App.OpenSettings(); }
 
         public void Toggle()
         {
             if (Win.IsVisible) { Hide(); return; }
             target = Native.GetForegroundWindow();
             TabAll.IsChecked = true; Query.Text = "";
-            TabShared.Show(App.Shared.Configured);
             Refresh(true);
             bool picture = Pictures.OnClipboard();
             Win.Get<Border>("PictureBar").Show(picture);
@@ -542,7 +568,9 @@ namespace SmartClipboard
             if (cust || note) return;
             area.Show(it != null && it.Kind != Kind.Secret);
             if (App.Paused) Look.KeyHints(footer, "Pause", "Nye kopieringer gemmes ikke. Fortsæt fra ikonet ved uret.");
+            else if (NeedsFolder) Look.KeyHints(footer, "Enter", "Vælg fælles mappe", "Esc", "Luk", "Tab", "Skift visning");
             else if (it == null) Look.KeyHints(footer, "Esc", "Luk", "Tab", "Skift visning");
+            else if (it.Shared == null && it.Kind != Kind.Secret) Look.KeyHints(footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Alt F", it.Favorite ? "Fjern favorit" : "Favorit", "Ctrl S", "Fælles", "Ctrl D", "Kunde", "Shift Del", "Slet", "Tab", "Skift");
             else Look.KeyHints(footer, "Enter", "Indsæt", "Ctrl C", "Kopiér", "Alt F", it.Shared != null ? "Gem hos mig" : it.Favorite ? "Fjern favorit" : "Favorit", "Shift Del", "Slet", "Ctrl D", "Kunde", "Tab", "Skift");
         }
 
@@ -598,9 +626,11 @@ namespace SmartClipboard
             else if (key == Key.Up) Move(-1);
             else if (key == Key.PageDown) Move(8);
             else if (key == Key.PageUp) Move(-8);
-            else if (key == Key.Tab) (notes.Active ? TabAll : customers.Active ? notes.Tab : Showing == Filter.All ? TabFav : Showing == Filter.Favorites ? TabCmd : Showing == Filter.Commands && App.Shared.Configured ? TabShared : customers.Tab).IsChecked = true;
+            else if (key == Key.Tab) (notes.Active ? TabAll : customers.Active ? notes.Tab : Showing == Filter.All ? TabFav : Showing == Filter.Favorites ? TabCmd : Showing == Filter.Commands ? TabShared : customers.Tab).IsChecked = true;
             else if ((key == Key.Enter || key == Key.C) && it != null && mods == ModifierKeys.Control) Use(it, false);
             else if (key == Key.Enter && it != null) Use(it, true);
+            else if (key == Key.Enter && NeedsFolder && !customers.Active && !notes.Active) ChooseFolder();
+            else if (key == Key.S && mods == ModifierKeys.Control) { if (it != null) { ToShared(it); Hide(); } }
             else if (key == Key.B && mods == ModifierKeys.Control) AddPicture();
             else if (key == Key.N && mods == ModifierKeys.Control) notes.Tab.IsChecked = true;
             else if (key == Key.D && mods == ModifierKeys.Control) { if (it != null) ToCustomer(it); }
@@ -938,7 +968,7 @@ namespace SmartClipboard
         readonly Border tile;
         string painted;
         bool hasPaint;
-        readonly Button copy, fav, edit, del, pause;
+        readonly Button copy, fav, edit, del, pause, shareIt;
         readonly Grid detail;
         readonly CustomerPanel customers;
         readonly NotePanel notes;
@@ -968,11 +998,12 @@ namespace SmartClipboard
             copy.Click += delegate { CopySelected(); };
             List.MouseDoubleClick += delegate { if (!JustCrossed) CopySelected(); };
             fav.Click += delegate { if (Selected != null) Star(Selected); };
+            shareIt = Win.Get<Button>("ShareIt"); shareIt.Click += delegate { if (Selected != null) ToShared(Selected); };
             edit.Click += delegate { EditItem(Selected, null, Win); };
             del.Click += delegate { if (Selected != null) Delete(Selected); };
             pause.Click += delegate { App.SetPaused(!App.Paused); };
-            Win.Get<Button>("NewFav").Click += delegate { EditItem(null, null, Win); };
-            Win.Get<Button>("NewCmd").Click += delegate { EditItem(null, CmdRef.Ps, Win); };
+            Win.Get<Button>("NewFav").Click += delegate { EditItem(null, null, Win, Showing == Filter.Shared && App.Shared.Configured); };
+            Win.Get<Button>("NewCmd").Click += delegate { EditItem(null, CmdRef.Ps, Win, Showing == Filter.Shared && App.Shared.Configured); };
             Win.Get<Button>("Options").Click += delegate { App.OpenSettings(); };
             Win.Get<Button>("Clear").Click += delegate
             {
@@ -985,6 +1016,7 @@ namespace SmartClipboard
                 if (notes.Active && e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { notes.New(); e.Handled = true; return; }
                 if (customers.Active || notes.Active) return; // her kopieres kun markeret tekst
                 if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToCustomer(Selected); e.Handled = true; return; }
+                if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToShared(Selected); e.Handled = true; return; }
                 if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) { TypeSelected(); e.Handled = true; return; }
                 if (e.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control || TextSelected || Selected == null) return;
                 CopySelected(); e.Handled = true;
@@ -1121,6 +1153,7 @@ namespace SmartClipboard
             del.Content = it.Shared != null ? "Slet for alle" : "Slet";
             edit.Content = it.Kept ? "Redigér" : "Gem kommando";
             edit.Show(it.Kept || it.Kind == Kind.Command);
+            shareIt.Show(it.Shared == null && it.Kind != Kind.Secret);
         }
 
         static string ShellName(string s) { return s == CmdRef.Ps ? "PowerShell-kommando" : s == CmdRef.Cmd ? "CMD-kommando" : "Shell-kommando"; }

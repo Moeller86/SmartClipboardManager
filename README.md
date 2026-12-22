@@ -15,6 +15,8 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Ctrl + C | Kopierer uden at indsætte. Er der markeret tekst i et felt, kopieres kun den |
 | Ctrl + B | Lægger billedet på udklipsholderen til en kunde |
 | Ctrl + N | Går til Noter |
+| Alt + K | Kører en PowerShell- eller CMD-kommando (se nedenfor) |
+| Ctrl + S | Gemmer linjen til Fælles |
 | Ctrl + D | Lægger linjen til en kunde (se nedenfor) |
 | Ctrl + T | Skriver teksten som tastetryk (se nedenfor) |
 | Højreklik | Alle valg for rækken: indsæt, kopiér, gem med navn og beskrivelse, handlinger og slet |
@@ -53,7 +55,7 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 4. Anbefales: Højreklik på mappen i Stifinder, og vælg **Behold altid på denne enhed**.
 
 **Brug**
-- Højreklik på en kommando eller tekst, og vælg **Del med kolleger**. Du deler en kopi; din egen ændres ikke.
+- Højreklik på en kommando eller tekst, og vælg **Gem til Fælles** (Ctrl + S). Du deler en kopi; din egen ændres ikke.
 - Alle kan rette og slette. Man ser, hvem der har delt og sidst rettet. Slettede ting kan hentes fra SharePoints papirkurv, og tidligere udgaver ligger i versionshistorikken.
 - Retter to personer det samme, spørger programmet. Når ændringer først mødes i skyen, kan OneDrive lave en konfliktkopi; begge vises så.
 - Uden net bruges den seneste kopi, og du kan ikke dele, hvis mappen ikke kan nås.
@@ -62,6 +64,15 @@ Skriv `{bruger}` eller med standardværdi `{server=srv01}` i en favorit eller ge
 - Filerne er almindelig læsbar tekst. Alle med adgang til mappen kan læse dem. Kundemapper deles ikke.
 - Programmet advarer, hvis teksten ligner en adgangskode, men fanger ikke alt. Brug felter som `{kode}`.
 - Se en fælles kommando igennem, før du kører den; en kollega kan have ændret den.
+
+## Kør en kommando
+**Kør...** (Alt + K) åbner en PowerShell- eller CMD-kommando i et nyt vindue, som bliver stående, så du kan se svaret.
+
+- Du ser altid hele kommandoen, før den køres. Felter som `{bruger}` udfyldes først.
+- Programmet advarer, hvis kommandoen fx sletter, genstarter eller henter skjult kode. Så er Enter ikke nok; du skal klikke på Kør. Advarslerne fanger ikke alt.
+- **Kør som administrator** giver den almindelige forespørgsel fra Windows.
+- Kommandoen står på kommandolinjen og kan derfor ses i logning på pc'en. Skriv ikke adgangskoder direkte i den.
+- Flere CMD-linjer køres efter hinanden. Hele scripts med labels og løkker skal gemmes som en fil.
 
 ## Kunder: midlertidig dokumentation
 Saml oplysninger undervejs, og kopiér dem samlet til kundens Word-fil bagefter.
@@ -149,6 +160,7 @@ Fra start ligger alt i `%LocalAppData%\SmartClipboard` på denne pc og er låst 
 - `src\Customers.cs`, `src\CustomerViews.cs` kundemapper
 - `src\Notes.cs` noter
 - `src\Vault.cs` datamappen: kryptering, fletning og synkronisering
+- `src\Runner.cs` kør kommandoer
 - `src\Pictures.cs` billeder og Word-formatet
 - `src\Shared.cs` den fælles mappe
 - `src\Fields.cs` felter i gemte tekster

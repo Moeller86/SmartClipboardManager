@@ -4,8 +4,10 @@
     <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- 64-bit, så Kør åbner den almindelige PowerShell med alle moduler og ikke 32-bit-udgaven. -->
+    <Prefer32Bit>false</Prefer32Bit>
     <LangVersion>7.3</LangVersion>
-    <Version>0.18.0</Version>
+    <Version>0.19.0</Version>
     <RootNamespace>SmartClipboard</RootNamespace>
     <ApplicationIcon>ui\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
