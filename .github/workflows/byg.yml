@@ -37,6 +37,15 @@ jobs:
           Stop-Process $p
           "Version $have er i orden, $((Get-Item $exe).Length) bytes"
 
+      - name: Hent teksten til udgivelsen
+        run: |
+          $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
+          $pattern = '(?ms)^## ' + [regex]::Escape($v) + '[ \t]*\r?\n(.*?)(?=^## |\z)'
+          $m = [regex]::Match((Get-Content CHANGELOG.md -Raw), $pattern)
+          if (-not $m.Success) { throw "CHANGELOG.md mangler et afsnit om version $v" }
+          Set-Content noter.md $m.Groups[1].Value.Trim()
+          Get-Content noter.md
+
       - uses: actions/upload-artifact@v4
         with:
           name: SmartClipboard
@@ -48,7 +57,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = ([xml](Get-Content SmartClipboard.csproj)).Project.PropertyGroup.Version
-          $m = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## $([regex]::Escape($v))\s*$(.*?)(?=^## |\z)")
-          Set-Content noter.md ($m.Success ? $m.Groups[1].Value.Trim() : "Version $v")
           gh release create "v$v" --target $env:GITHUB_SHA bin/Release/net48/SmartClipboard.exe --title "Smart Clipboard $v" --notes-file noter.md
           if ($LASTEXITCODE) { throw "Version $v kunne ikke udgives. Findes den allerede?" }
