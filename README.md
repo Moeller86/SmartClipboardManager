@@ -25,6 +25,7 @@ Udklipshistorik til Windows 11 med IT-handlinger. Kræver ingen installation og 
 | Alt + bogstav | Kører handlingen, der står på knappen |
 | Alt + F | Favorit til/fra |
 | Shift + Delete eller krydset | Sletter linjen, også fra udklipsholderen, hvis den ligger der. Gemte ting skal bekræftes ved klik på krydset |
+| Ctrl + Shift + Delete | Rydder hele historikken og tømmer udklipsholderen. Tryk to gange i popuppen. Det gemte bliver |
 | Tab | Skifter mellem historik, favoritter, kommandoer, fælles, kunder og noter |
 
 ## Opdatering

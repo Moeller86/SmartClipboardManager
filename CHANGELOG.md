@@ -1,5 +1,10 @@
 # Ændringer
 
+## 0.26.0
+- Ryd alt historik findes nu også i hurtigvisningen (Ctrl + Shift + Delete).
+- Når historikken ryddes, tømmes udklipsholderen også.
+- Spørgsmål om at slette kan ikke længere gemme sig bag hurtigvisningen.
+
 ## 0.25.0
 - Ny kode (Ctrl + G) laver adgangskoder af almindelige danske ord, som er nemme at sige og taste.
 - Koden kan indsættes, kopieres eller lægges til en kunde. Den kommer ikke i historikken.

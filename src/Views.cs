@@ -175,6 +175,9 @@ namespace SmartClipboard
         protected virtual object ActionLabel(ToolAction a) { return a.Label; }
         protected abstract void OnSelected(ClipItem it);
         protected abstract void UseText(string text, bool secret);
+
+        /// <summary>Rydder også udklipsholderen. Ellers kunne den nyeste tekst stadig indsættes bagefter.</summary>
+        protected void ClearAll() { App.Store.ClearHistory(); App.EmptyClipboard(); }
         protected virtual void AfterLaunch() { }
 
         /// <summary>Teksten der skal bruges. Har en gemt tekst felter, spørges der først. Null betyder fortrudt.</summary>
@@ -331,13 +334,11 @@ namespace SmartClipboard
 
         protected bool Confirm(string text, string title)
         {
-            return (DialogOwner != null ? MessageBox.Show(DialogOwner, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)
-                : MessageBox.Show(text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)) == MessageBoxResult.OK;
+            return Ask.Box(DialogOwner, text, title, MessageBoxButton.OKCancel, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         }
         void Tell(string text, string title)
         {
-            if (DialogOwner != null) MessageBox.Show(DialogOwner, text, title, MessageBoxButton.OK, MessageBoxImage.Warning);
-            else MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Ask.Box(DialogOwner, text, title, MessageBoxButton.OK, MessageBoxResult.OK);
         }
 
         /// <summary>Gemmer i den fælles mappe og spørger, hvis en kollega har rettet det samme imens.</summary>
@@ -347,8 +348,7 @@ namespace SmartClipboard
             {
                 if (App.Shared.Put(old, title, text, note, shell, false) == PutResult.Saved) return true;
                 const string q = "En kollega har rettet den, mens du arbejdede.\n\nJa: Brug din udgave.\nNej: Gem din som en ny ved siden af.";
-                var a = DialogOwner != null ? MessageBox.Show(DialogOwner, q, "Fælles", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.No)
-                    : MessageBox.Show(q, "Fælles", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.No);
+                var a = Ask.Box(DialogOwner, q, "Fælles", MessageBoxButton.YesNoCancel, MessageBoxResult.No);
                 if (a == MessageBoxResult.Cancel) return false;
                 if (a == MessageBoxResult.Yes) App.Shared.Put(old, title, text, note, shell, true);
                 else App.Shared.Put(null, (title.Trim() == "" ? "Uden navn" : title.Trim()) + " (" + App.Store.Cfg.MyName + "s udgave)", text, note, shell, true);
@@ -611,6 +611,10 @@ namespace SmartClipboard
             Win.Get<Button>("NewCmd").Content = WithKey("Ny kommando", "Ctrl K"); Win.Get<Button>("NoteNew").Content = WithKey("Ny note", "Ctrl N");
             Win.Get<Button>("NewCmd").Click += delegate { NewItem(CmdRef.Ps); };
             Win.Get<Button>("NewFav").Click += delegate { NewItem(null); };
+            clear = Win.Get<Button>("Clear"); clear.Click += delegate { ClearStep(); };
+            sure.Tick += delegate { Unsure(); };
+            Win.IsVisibleChanged += delegate { Unsure(); };
+            TabAll.Checked += delegate { clear.Show(true); }; TabAll.Unchecked += delegate { Unsure(); clear.Show(false); };
             Win.Get<Button>("NewCode").Content = WithKey("Ny kode", "Ctrl G"); Win.Get<Button>("NewCode").Click += delegate { NewCode(); };
             Win.Get<Button>("NoteNew").Click += delegate { notes.New(); };
             flash.Tick += delegate { flash.Stop(); if (Win.IsVisible && !editor.Active) Refresh(false); };
@@ -646,6 +650,20 @@ namespace SmartClipboard
 
         /// <summary>Kort besked i bunden, uden at lukke.</summary>
         void Flash(string s) { Win.Get<Border>("PictureBar").Show(Pictures.OnClipboard()); Look.KeyHints(footer, "OK", s); flash.Stop(); flash.Start(); }
+
+        Button clear;
+        readonly DispatcherTimer sure = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        /// <summary>Første tryk spørger på selve knappen, og det næste rydder. Et vindue ville lukke hurtigvisningen.</summary>
+        void ClearStep()
+        {
+            if (!sure.IsEnabled)
+            {
+                clear.Content = "Klik igen for at rydde"; clear.Foreground = (Brush)Application.Current.Resources["Amber"]; sure.Start();
+                return;
+            }
+            Unsure(); ClearAll(); Flash("Historikken er ryddet. Det gemte er her stadig");
+        }
+        void Unsure() { sure.Stop(); clear.Content = "Ryd alt historik"; clear.ClearValue(Control.ForegroundProperty); }
 
         /// <summary>Et vindue oven på lukker hurtigvisningen. Blev der gemt noget, åbnes den igen på samme fane, så man ser det.</summary>
         void Dialog(Func<bool> ask)
@@ -835,6 +853,7 @@ namespace SmartClipboard
             else if (key == Key.N && mods == ModifierKeys.Control) { if (notes.Active) notes.New(); else notes.Tab.IsChecked = true; }
             else if (key == Key.D && mods == ModifierKeys.Control) { if (it != null) ToCustomer(it); }
             else if (key == Key.T && mods == ModifierKeys.Control) { if (it != null) TypeOut(it); }
+            else if (key == Key.Delete && mods == (ModifierKeys.Control | ModifierKeys.Shift)) { if (Showing == Filter.All) ClearStep(); }
             else if (key == Key.Delete && mods == ModifierKeys.Shift) { if (it != null) Delete(it); }
             else if (mods == ModifierKeys.Alt && key == Key.F) { if (it != null) Star(it); }
             else if (mods == ModifierKeys.Alt && key >= Key.A && key <= Key.Z && !customers.Active && !notes.Active)
@@ -1283,8 +1302,7 @@ namespace SmartClipboard
             Win.Get<Button>("Options").Click += delegate { App.OpenSettings(); };
             Win.Get<Button>("Clear").Click += delegate
             {
-                if (MessageBox.Show(Win, "Slet hele historikken? Favoritter og gemte kommandoer bliver.", "Ryd historik", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK)
-                    App.Store.ClearHistory();
+                AskClear();
             };
             Win.PreviewKeyDown += (s, e) =>
             {
@@ -1292,6 +1310,7 @@ namespace SmartClipboard
                 if (notes.Active && e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { notes.New(); e.Handled = true; return; }
                 if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control) { CodeDialog.Ask(App, Win, null, true); e.Handled = true; return; }
                 if (customers.Active || notes.Active) return; // her kopieres kun markeret tekst
+                if (e.Key == Key.Delete && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { AskClear(); e.Handled = true; return; }
                 if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToCustomer(Selected); e.Handled = true; return; }
                 if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { if (Selected != null) ToShared(Selected); e.Handled = true; return; }
                 if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) { TypeSelected(); e.Handled = true; return; }
@@ -1388,6 +1407,12 @@ namespace SmartClipboard
         {
             status.Foreground = (Brush)Application.Current.Resources["Accent"]; status.Text = s;
             note.Stop(); note.Start();
+        }
+
+        void AskClear()
+        {
+            if (!Confirm("Slet hele historikken, og tøm udklipsholderen?\n\nFavoritter, gemte kommandoer, kundenoter og noter bliver.", "Ryd alt historik")) return;
+            ClearAll(); Flash("Historikken er ryddet");
         }
 
         void CopySelected()

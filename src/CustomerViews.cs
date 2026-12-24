@@ -85,8 +85,7 @@ namespace SmartClipboard
         bool Confirm(string text)
         {
             var o = owner();
-            return (o != null ? MessageBox.Show(o, text, "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)
-                : MessageBox.Show(text, "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)) == MessageBoxResult.OK;
+            return Ask.Box(o, text, "Slet oplysning", MessageBoxButton.OKCancel, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         }
         static T Res<T>(string key) { return (T)Application.Current.Resources[key]; }
 
